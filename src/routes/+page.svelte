@@ -327,9 +327,9 @@
 
   async function handleSelectLatestReply() {
     await safely(async () => {
-      if (feedStore.mentionsPosts[0]) {
-        const latestItem = feedStore.mentionsPosts
-          .find(item => item.isLatestInThread) || feedStore.mentionsPosts[0];
+      if (feedStore.feeds.mentions.posts[0]) {
+        const latestItem = feedStore.feeds.mentions.posts
+          .find(item => item.isLatestInThread) || feedStore.feeds.mentions.posts[0]
         handleSelectReply(latestItem, 'reply');
       } else {
         toast.show(msg.toastNoRecentMention, 'info');
