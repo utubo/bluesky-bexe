@@ -73,33 +73,6 @@
     });
   }
 
-  function handleShortcutKeydown(e: KeyboardEvent) {
-    if (e.key === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey) {
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (e.key === 'Escape') {
-      settingsStore.set('shortcutActivate', '');
-      return;
-    }
-
-    const modifiers: string[] = [];
-    if (e.ctrlKey) modifiers.push('Ctrl');
-    if (e.shiftKey) modifiers.push('Shift');
-    if (e.altKey) modifiers.push('Alt');
-    if (e.metaKey) modifiers.push('Super');
-
-    const key = e.key.toUpperCase();
-    const isModifierOnly = ['CONTROL', 'SHIFT', 'ALT', 'META'].includes(key);
-
-    if (modifiers.length > 0 && !isModifierOnly) {
-      const combo = [...modifiers, key].join('+');
-      settingsStore.set('shortcutActivate', combo);
-    }
-  }
-
   async function handleRemoveAccountClick(targetAccount: string) {
     if (await openConfirmDialog(
       `${msg.dlgRemoveStoredAccount}\n${targetAccount}`
@@ -217,7 +190,22 @@
           readonly
           placeholder={msg.settingShortcutEmpty}
           value={settingsStore.shortcutActivate}
-          onkeydown={handleShortcutKeydown}
+          onkeydown={e => { settingsStore.setShortcutKey('shortcutActivate', e); }}
+        />
+      </div>
+    </div>
+
+    <div class="setting-item">
+      <label class="sub-label" for="shortcut-activate-input">{msg.settingShortcutReplyToLatestReply}</label>
+      <div class="shortcut-input-wrapper">
+        <input
+          id="shortcut-activate-input"
+          type="text"
+          class="setting-text-input"
+          readonly
+          placeholder={msg.settingShortcutEmpty}
+          value={settingsStore.shortcutLatestReply}
+          onkeydown={e => { settingsStore.setShortcutKey('shortcutLatestReply', e); }}
         />
       </div>
     </div>

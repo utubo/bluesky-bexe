@@ -445,7 +445,8 @@
     if (toolbarComp?.handleKeyNavigation(e)) {
       return;
     }
-    if (e.key?.toLowerCase() === 'r' && e.altKey) {
+    const value = settingsStore.keyToSettingValue(e);
+    if (value && value === settingsStore.shortcutLatestReply) {
       handleSelectLatestReply();
     } else if (e.key === 'Home') {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {

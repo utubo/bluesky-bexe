@@ -4,6 +4,7 @@ const DEFAULT_FONT_SIZE = 16;
 const DEFAULT_UPDATE_DALY_INTERVAL = 45000;
 const DEFAULT_EXPANDED_COUNT = 0;
 const DEFAULT_PARTIAL_COUNT = 4;
+const DEFAULT_SHORTCUT_LATST_REPLY = 'Alt+R';
 export const DEFAULT_IMAGE_FILENAME_FORMAT = '{displayName}_{date}_{time}_{index}_{snippet}';
 
 export interface ToolbarLeftItemConfig {
@@ -48,6 +49,7 @@ class SettingsStore {
   partialCount = $state<number>(DEFAULT_PARTIAL_COUNT);
   imageFileNameFormat = $state<string>(DEFAULT_IMAGE_FILENAME_FORMAT);
   shortcutActivate = $state<string>('');
+  shortcutLatestReply = $state<string>(DEFAULT_SHORTCUT_LATST_REPLY);
   showTray = $state(false);
   hideUnfollowedReplies = $state(false);
   useOldRepostFormat = $state(false);
@@ -127,6 +129,9 @@ class SettingsStore {
       apply: (store) => {
         store.applyGlobalShortcut();
       },
+    },
+    shortcutLatestReply: {
+      storageKey: 'app_shortcut_latest_reply',
     },
     showTray: {
       storageKey: 'app_show_tray',
@@ -246,6 +251,40 @@ class SettingsStore {
       this.cssUpdateTimer = setTimeout(() => {
         this.saveAndApplyCss();
       }, 500);
+    }
+  }
+
+  keyToSettingValue(e: KeyboardEvent): string|undefined {
+    if (e.key === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      return undefined;
+    }
+    if (e.key === 'Escape') {
+      return '';
+    }
+    const modifiers: string[] = [];
+    if (e.ctrlKey) modifiers.push('Ctrl');
+    if (e.shiftKey) modifiers.push('Shift');
+    if (e.altKey) modifiers.push('Alt');
+    if (e.metaKey) modifiers.push('Super');
+
+    const upper = e.key.toUpperCase();
+    const isModifierOnly = ['CONTROL', 'SHIFT', 'ALT', 'META'].includes(upper);
+    if (modifiers.length > 0 && !isModifierOnly) {
+      const combo = [...modifiers, upper].join('+');
+      return combo;
+    }
+  }
+
+  setShortcutKey(key: SettingKey, e: KeyboardEvent) {
+    if (e.key === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+
+    const value = this.keyToSettingValue(e);
+    if (value || value === '') {
+      settingsStore.set(key, value);
     }
   }
 

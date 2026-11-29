@@ -53,6 +53,16 @@
   let textareaElem = $state<HTMLTextAreaElement | null>(null);
   let fileInputElem = $state<HTMLInputElement | null>(null);
 
+  let placeholder = $derived(
+    [
+      settingsStore.enterToSend ? msg.composerPlaceholderEnter : msg.composerPlaceholderNormal,
+      ...(
+        composeTarget ? [msg.composerPlaceholderEsc] :
+        settingsStore.shortcutLatestReply ? [fmt(msg.composerPlaceholderAltR, { shortcut: settingsStore.shortcutLatestReply })] :
+        []
+      )
+    ].join(' / ')
+  );
 
   const targetAuthor = $derived(composeTarget?.item?.post?.author || composeTarget?.item?.actor || {});
 
@@ -382,11 +392,7 @@
         oninput={autoResize}
         onkeydown={handleKeydown}
         onpaste={handlePaste}
-        placeholder={
-          `${settingsStore.enterToSend ? msg.composerPlaceholderEnter : msg.composerPlaceholderNormal}` +
-          " / " +
-          `${composeTarget ? msg.composerPlaceholderEsc : msg.composerPlaceholderAltR}`
-        }
+        {placeholder}
         rows="1"
         disabled={isPosting}
       ></textarea>

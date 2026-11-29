@@ -119,7 +119,7 @@ const dictionaries = {
 
     composerPlaceholderNormal: 'Ctrl+Enterで送信',
     composerPlaceholderEnter: 'Enterで送信',
-    composerPlaceholderAltR: 'Alt+Rで直近リプライ',
+    composerPlaceholderAltR: '{shortcut}で直近リプライ',
     composerPlaceholderEsc: 'Escで解除',
     composerCancel: '取り消し (Esc)',
     composerRemoveTag: '※クリックでハッシュタグを解除',
@@ -144,6 +144,7 @@ const dictionaries = {
     settingShortcut: 'ショートカットキー',
     settingShortcutEmpty: '未設定 (クリックして設定)',
     settingShortcutActivate: 'ウィンドウを再表示して入力欄にフォーカス',
+    settingShortcutReplyToLatestReply: '直近のリプライに返信',
     settingUpdateDelay: '更新/遅延表示時間',
     settingExpandedCount: '全文表示にする新着ポスト数',
     settingPartialCount: '2行表示にする新着ポスト数',
@@ -280,7 +281,7 @@ const dictionaries = {
 
     composerPlaceholderNormal: 'Ctrl+Enter to send',
     composerPlaceholderEnter: 'Enter to send',
-    composerPlaceholderAltR: 'Alt+R for latest reply',
+    composerPlaceholderAltR: '{shortcut} for reply to latest reply',
     composerPlaceholderEsc: 'Esc to cancel',
     composerCancel: 'Cancel (Esc)',
     composerRemoveTag: 'Click to remove tag',
@@ -305,6 +306,7 @@ const dictionaries = {
     settingShortcut: 'Shortcut Key',
     settingShortcutEmpty: 'Not set (Click to set)',
     settingShortcutActivate: 'Activate window and focus input',
+    settingShortcutReplyToLatestReply: 'Reply to latest reply',
     settingUpdateDelay: 'Update and delay display time',
     settingExpandedCount: 'Full display post count',
     settingPartialCount: 'Partial display post count',
