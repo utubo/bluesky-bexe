@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag name to create (e.g. v1.0)'
+        required: true
+        type: string
 
 # Automatically cancel old builds if a new push is made to the same tag or branch
 concurrency:
@@ -27,33 +33,43 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 1. Set up Node.js (with npm cache enabled)
+      # 1. Create and push tag if triggered manually
+      - name: Create and push tag (if workflow_dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@://github.com"
+          git tag "${{ inputs.tag_name }}"
+          git push origin "${{ inputs.tag_name }}"
+
+      # 2. Set up Node.js (with npm cache enabled)
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: 'npm'
 
-      # 2. Set up Rust toolchain
+      # 3. Set up Rust toolchain
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      # 3. Rust build cache (Cargo)
+      # 4. Rust build cache (Cargo)
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
           prefix-key: "tauri-build"
           workspaces: "src-tauri"
 
-      # 4. Install dependencies
+      # 5. Install dependencies
       - name: Install dependencies
         run: npm install
 
-      # 5. Run unit tests before building
+      # 6. Run unit tests before building
       - name: Run unit tests
         run: npm run test:run
 
-      # 6. Build Tauri application using Tauri CLI
+      # 7. Build Tauri application using Tauri CLI
       - name: Build Tauri App
         shell: bash
         run: |
@@ -64,13 +80,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # 7. Create GitHub Release and upload built binaries to this repository
+      # 8. Create GitHub Release and upload built binaries to this repository
       - name: Create Release and Upload Assets
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ github.ref_name }}"
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag_name }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
 
           gh release create "$TAG" \
             --title "App $TAG" \
