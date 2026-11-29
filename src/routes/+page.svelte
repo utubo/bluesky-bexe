@@ -365,6 +365,7 @@
     if (isNavigatingBack || !feedSection) return;
     navigationHistory.push({
       feedHistoryEntry: feedStore.snapshotHistoryEntry(),
+      selectedPostIndex: timelineComp?.getSelectedIndex(),
       scrollTop: feedSection.scrollTop,
       composeTarget: composeTarget,
     });
@@ -383,6 +384,7 @@
 
       requestAnimationFrame(() => {
         if (feedSection) {
+          timelineComp?.selectPostByIndex(prev.selectedPostIndex);
           feedSection.scrollTo({
             top: prev.scrollTop || 0,
             behavior: 'instant'
