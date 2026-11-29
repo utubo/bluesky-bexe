@@ -17,7 +17,7 @@ import {
   deletePost
 } from '$lib/bsky';
 import { safely } from '$lib/errorStore.svelte';
-import type { PostRef, PostThread, MyFeed } from '$lib/bsky';
+import type { PostRef, MyFeed } from '$lib/bsky';
 
 export type TabType =
   'timeline' |
@@ -38,6 +38,12 @@ export interface Author {
   displayName?: string;
   avatar?: string;
 }
+
+type ThreadNode = FeedItem & {
+  replies: ThreadNode[];
+  rootUri?: string;
+  hasRootGap?: boolean;
+};
 
 interface FeedState {
   posts: FeedItem[];
@@ -78,10 +84,8 @@ const QUEUE_RECHECK_MSEC = 5000;
 const MAX_POSTS = 1000;
 /** Maximum number of posts to check for metric updates (likes, reposts, etc.) */
 const POLL_UPDATE_LIMIT = 50;
-/** Maximum author feed items to fetch */
-const AUTHOR_FEED_LIMIT = 50;
 /** Thread fetch depth */
-const THREAD_DEPTH = 8;
+const THREAD_DEPTH = 20;
 /** Thread parent height */
 const THREAD_PARENT_HEIGHT = 8;
 
@@ -108,6 +112,8 @@ class FeedStore {
     feed: { posts: [], cursor: undefined, lastFetched: 0, polling: true },
     settings: { posts: [], cursor: undefined, lastFetched: 0 }
   });
+
+  private rawMentions = $state<FeedItem[]>([]);
 
   // Queue and polling state
   private pollTimer = $state<ReturnType<typeof setTimeout> | null>(null);
@@ -168,7 +174,11 @@ class FeedStore {
     this.isLoadingMore = true;
     await safely(async () => {
       const res = await safely(() => this.fetchActiveTab(tabState.cursor));
-      if (res?.feed) {
+      if (!res?.feed) {
+        // nop
+      } else if (this.activeTab === 'mentions') {
+        this.applyMentionsUpdate(res.feed, res.cursor);
+      } else {
         tabState.cursor = res.cursor;
         const uniqueItems = this.filterUnique(res.feed, tabState.posts);
         tabState.posts = [...tabState.posts, ...uniqueItems];
@@ -194,8 +204,7 @@ class FeedStore {
     ]);
     if (mentionsRes) {
       this.latestMentionUri = this.getLatestMentionUri(mentionsRes.feed);
-      this.feeds.mentions.posts = this.processMentions(mentionsRes.feed);
-      this.feeds.mentions.cursor = mentionsRes.cursor;
+      this.applyMentionsUpdate(mentionsRes.feed, mentionsRes.cursor);
     }
     this.feeds.likes.posts = this.filterUnique(likesRes?.feed || [], []);
     this.feeds.likes.cursor = likesRes?.cursor;
@@ -218,10 +227,14 @@ class FeedStore {
       if (tabState.posts.length === 0 || isStale) {
         const res = await safely(() => this.fetchActiveTab());
         const feed = res?.feed || [];
-        this.updateMetrics(tabState.posts, feed);
-        const newItems = this.filterUnique(feed, tabState.posts);
-        tabState.posts = [...newItems, ...tabState.posts];
-        tabState.lastFetched = Date.now();
+        if (tab === 'mentions') {
+          this.applyMentionsUpdate(feed);
+        } else {
+          this.updateMetrics(tabState.posts, feed);
+          const newItems = this.filterUnique(feed, tabState.posts);
+          tabState.posts = [...newItems, ...tabState.posts];
+          tabState.lastFetched = Date.now();
+        }
       }
     }
   }
@@ -266,26 +279,22 @@ class FeedStore {
   private async pollMentions() {
     try {
       const res = await getMentions();
-      if (res.feed.length === 0) return;
-      const processed = this.processMentions(res.feed);
+      if (!res?.feed?.length) return;
+
       const newLatestUri = this.getLatestMentionUri(res.feed);
       let hasNew = false;
       if (newLatestUri) {
         hasNew = this.latestMentionUri !== newLatestUri;
         this.latestMentionUri = newLatestUri;
       }
-      this.updateMetrics(this.feeds.mentions.posts, processed);
-      const uniqueItems = this.filterUnique(processed, this.feeds.mentions.posts);
-      if (uniqueItems.length > 0) {
-        this.feeds.mentions.posts = [...uniqueItems, ...this.feeds.mentions.posts];
-      }
-      this.feeds.mentions.lastFetched = Date.now();
+
+      this.applyMentionsUpdate(res.feed);
 
       if (hasNew && this.activeTab !== 'mentions') {
         this.onNewMention();
       }
     } catch (err) {
-      console.error("Notifications polling error:", err);
+      console.error("Mentions polling error:", err);
     }
   }
 
@@ -345,13 +354,17 @@ class FeedStore {
     if (!newUri) return;
 
     const currentTab = this.activeTab;
-    if (currentTab === 'mentions') {
-      this.invalidateCache('mentions');
-      return;
-    }
-
     const tabState = this.feeds[currentTab];
     if (!tabState) return;
+
+    if (currentTab === 'mentions') {
+      if (settingsStore.enableProcessMentions) {
+        this.applyMentionsUpdate([newItem]);
+      } else {
+        this.invalidateCache('mentions');
+      }
+      return;
+    }
 
     this.insertQueue.push({
       item: newItem,
@@ -487,10 +500,7 @@ class FeedStore {
       case 'search': return searchPosts(this.target.key, cursor);
       case 'quotes': return getQuotes(this.target.key);
       case 'thread': return this.fetchFlattenThread();
-      case 'mentions':
-        const res = await getMentions();
-        res.feed = this.processMentions(res.feed);
-        return res;
+      case 'mentions': return getMentions(cursor);
       case 'user_posts':
         if (this.target.author?.handle) {
           return getAuthorFeed(this.target.author.handle, cursor);
@@ -581,94 +591,173 @@ class FeedStore {
     return filtered;
   }
 
-  private processMentions(rawMentions: FeedItem[]): FeedItem[] {
-    if (!settingsStore.enableProcessMentions) {
-      return rawMentions;
+  private applyMentionsUpdate(incomingItems: FeedItem[], cursor?: string) {
+    const tabState = this.feeds.mentions;
+    if (cursor) {
+      tabState.cursor = cursor;
+    } else {
+      tabState.lastFetched = Date.now();
     }
-
-    // 1. Build a map of all posts by URI for easy parent-child linking
-    const postByUri = new Map<string, FeedItem>();
-
-    // First pass: register all posts and their basic structures
-    for (const item of rawMentions) {
-      if (item.post?.uri) {
-        postByUri.set(item.post.uri, {
-          post: item.post,
-          actor: item.actor,
-          reply: item.reply,
-          reason: item.reason,
-          indexedAt: item.indexedAt,
-          replies: [] as FeedItem[],
-        });
-      }
+    if (!incomingItems || incomingItems.length === 0) {
+      return;
     }
-
-    // Root thread map to hold top-level conversation nodes
-    const threadRoots = new Map<string, FeedItem>();
-
-    // Second pass: establish parent-child relationships
-    for (const item of rawMentions) {
-      if (!item.post?.uri) continue;
-
-      const node = postByUri.get(item.post.uri);
-      const parentUri = item.reply?.parent?.uri || item.post?.record?.reply?.parent?.uri;
-
-      if (parentUri && postByUri.has(parentUri)) {
-        // If parent exists in our fetched set, attach as child (reply) to the parent node
-        const parentNode = postByUri.get(parentUri);
-        // Avoid duplicate pushes
-        if (!parentNode?.replies.some((r: FeedItem) => r.post?.uri === node?.post?.uri)) {
-          parentNode?.replies?.push(node);
-        }
-      } else {
-        // If no parent in set (or it's the top of the fetched branch), treat as a thread root
-        const rootKey = item.post.record?.reply?.root?.uri || parentUri || item.post.uri;
-        if (!threadRoots.has(rootKey)) {
-          // If there is an external parent (e.g. item.reply), wrap it nicely
-          if (item.reply?.parent) {
-            threadRoots.set(rootKey, {
-              post: item.reply.parent,
-              actor: item.actor,
-              replies: [node],
-              reason: item.reason,
-              indexedAt: item.indexedAt,
-            });
-          } else if (node) {
-            threadRoots.set(rootKey, node);
-          }
-        } else {
-          // Add to existing root's replies if not already present
-          const rootNode = threadRoots.get(rootKey);
-          if (rootNode) {
-            if (!rootNode.replies.some((r: FeedItem) => r.post?.uri === node?.post?.uri)) {
-              rootNode.replies.push(node);
-            }
-          }
-        }
-      }
+    this.updateMetrics(this.rawMentions, incomingItems);
+    const uniqueItems = this.filterUnique(incomingItems, this.rawMentions);
+    if (cursor) {
+      this.rawMentions = [...this.rawMentions, ...uniqueItems].slice(0, MAX_POSTS);
+    } else {
+      this.rawMentions = [...uniqueItems, ...this.rawMentions].slice(0, MAX_POSTS);
     }
-
-    const rootsArray = Array.from(threadRoots.values());
-
-    // 3. Sort thread roots by latest timestamp in the tree
-    const sortedRoots = [...rootsArray].sort((a, b) => {
-      const timeA = this.getLatestTimestampInTree(a);
-      const timeB = this.getLatestTimestampInTree(b);
-      return timeB - timeA;
-    });
-
-    // 4. Flatten each thread tree using flattenThread
-    const flattenedItems: FeedItem[] = [];
-    for (const threadRoot of sortedRoots) {
-      const flattened = this.flattenThread(threadRoot, 0);
-      if (flattened.length > 0) {
-        flattened[flattened.length - 1].isLatestInThread = true;
-      }
-      flattenedItems.push(...flattened);
-    }
-
-    return flattenedItems;
+    tabState.posts = this.processMentions(this.rawMentions);
   }
+
+private getItemTime(item: FeedItem): number {
+  const raw =
+    item.post?.record?.createdAt ||
+    item.post?.indexedAt ||
+    item.indexedAt;
+  if (!raw) return 0;
+  const ms = new Date(raw).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+private sortRepliesChronologically(node: FeedItem & { replies?: any[] }): void {
+  if (!node?.replies || node.replies.length === 0) return;
+
+  node.replies.sort((a, b) => this.getItemTime(a) - this.getItemTime(b));
+
+  for (const child of node.replies) {
+    this.sortRepliesChronologically(child);
+  }
+}
+
+private getParentUri(item: FeedItem): string | undefined {
+  return item.reply?.parent?.uri || item.post?.record?.reply?.parent?.uri;
+}
+
+private getRootUri(item: FeedItem): string | undefined {
+  return (item as ThreadNode).rootUri || item.post?.record?.reply?.root?.uri;
+}
+
+private hasGapBetweenPostAndRoot(
+  startNode: ThreadNode,
+  postByUri: Map<string, ThreadNode>
+): boolean {
+  const rootUri = this.getRootUri(startNode);
+  if (!rootUri) return false;
+
+  let currentUri: string | undefined = startNode.post?.uri;
+  if (currentUri === rootUri) return false;
+
+  const visited = new Set<string>();
+  while (currentUri) {
+    if (visited.has(currentUri)) break;
+    visited.add(currentUri);
+
+    const currentNode = postByUri.get(currentUri);
+    const parentUri = currentNode
+      ? this.getParentUri(currentNode)
+      : undefined;
+
+    if (!parentUri) {
+      // Chain breaks before reaching the specified root URI, indicating missing intermediate posts
+      return currentUri !== rootUri;
+    }
+
+    if (parentUri === rootUri) {
+      // Directly connected to the root post with no missing intermediate posts
+      return false;
+    }
+
+    if (!postByUri.has(parentUri)) {
+      // Parent post was not fetched, indicating missing intermediate posts
+      return true;
+    }
+
+    currentUri = parentUri;
+  }
+
+  return false;
+}
+
+private markGapOnRoots(
+  node: ThreadNode,
+  rootNode: ThreadNode,
+  postByUri: Map<string, ThreadNode>
+): void {
+  if (this.hasGapBetweenPostAndRoot(node, postByUri)) {
+    rootNode.hasRootGap = true;
+  }
+  for (const child of node.replies || []) {
+    this.markGapOnRoots(child, rootNode, postByUri);
+  }
+}
+
+private processMentions(rawMentions: FeedItem[]): FeedItem[] {
+  if (!settingsStore.enableProcessMentions) {
+    return rawMentions;
+  }
+
+  const postByUri = new Map<string, ThreadNode>();
+
+  // 1. Register all posts by URI
+  for (const item of rawMentions) {
+    const uri = item.post?.uri;
+    if (uri && !postByUri.has(uri)) {
+      postByUri.set(uri, {
+        ...item,
+        replies: [],
+      });
+    }
+  }
+
+  // 2. Attach each node to its parent's replies if the parent exists in postByUri
+  const childUris = new Set<string>();
+  for (const [uri, node] of postByUri.entries()) {
+    const parentUri = this.getParentUri(node);
+    if (parentUri && parentUri !== uri && postByUri.has(parentUri)) {
+      const parentNode = postByUri.get(parentUri)!;
+      if (!parentNode.replies.some(r => r.post?.uri === uri)) {
+        parentNode.replies.push(node);
+        childUris.add(uri);
+      }
+    }
+  }
+
+  // 3. Collect root nodes (posts without a parent in postByUri), flag gaps to root, and sort replies chronologically
+  const rootsArray: ThreadNode[] = [];
+  for (const [uri, node] of postByUri.entries()) {
+    if (!childUris.has(uri)) {
+      node.hasRootGap = false;
+      this.markGapOnRoots(node, node, postByUri);
+      this.sortRepliesChronologically(node);
+      rootsArray.push(node);
+    }
+  }
+
+  // 4. Sort threads by their latest post timestamp descending (newest first)
+  const sortedRoots = [...rootsArray].sort((a, b) => {
+    const timeA = this.getLatestTimestampInTree(a);
+    const timeB = this.getLatestTimestampInTree(b);
+    return timeB - timeA;
+  });
+
+  // 5. Flatten thread trees and propagate root gap / latest-in-thread flags
+  const flattenedItems: FeedItem[] = [];
+  for (const threadRoot of sortedRoots) {
+    const flattened = this.flattenThread(threadRoot, 0);
+    if (flattened.length > 0) {
+      flattened[0].hasRootGap = threadRoot.hasRootGap;
+      flattened[flattened.length - 1].isLatestInThread = true;
+    }
+    flattenedItems.push(...flattened);
+  }
+
+  return flattenedItems;
+}
+
+
+
 
   private getLatestTimestampInTree(node: FeedItem): number {
     if (!node) return 0;
@@ -686,7 +775,7 @@ class FeedStore {
     return latest;
   }
 
-  private flattenThread(thread: PostThread, depth: number = 0): FeedItem[] {
+  private flattenThread(thread: FeedItem, depth: number = 0): FeedItem[] {
     const nodes: FeedItem[] = [];
     if (!thread) return nodes;
 
