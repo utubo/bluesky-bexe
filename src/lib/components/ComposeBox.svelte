@@ -10,6 +10,8 @@
   import { slide, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
 
+  const MAX_IMAGES = 10;
+
   // ==========================================
   // Types & Interfaces
   // ==========================================
@@ -159,7 +161,7 @@
 
   function addImages(files: File[]) {
     for (const file of files) {
-      if (attachedImages.length >= 4) break;
+      if (attachedImages.length >= MAX_IMAGES) break;
       const previewUrl = URL.createObjectURL(file);
       attachedImages.push({ file, previewUrl });
     }
