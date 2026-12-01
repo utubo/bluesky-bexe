@@ -52,9 +52,15 @@ export const PINNED_ICON_PRESETS = [
   'icon-3',
   //
   'icon-food',
+  'icon-shopping',
   'icon-music',
   'icon-game',
+  'icon-palette',
+  //
   'icon-drive',
+  'icon-flask',
+  'icon-rocket',
+  'icon-sparkle',
   'icon-paw',
 ] as const;
 

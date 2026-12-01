@@ -10,8 +10,14 @@
   export const END_ICON_PRESETS = [
     'icon-coin',
     'icon-diamond',
+    'icon-sparkle',
+    'icon-asterisk',
+    'icon-flower',
+    //
+    'icon-down',
     'icon-star',
     'icon-heart',
+    'icon-rocket',
     'icon-paw',
   ];
 

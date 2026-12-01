@@ -78,7 +78,7 @@
 >
   {#if filteredPosts.length === 0 || feedStore.isLoading}
     <div class="empty-state" transition:fade={{ dulation: 100 }}>
-      <div class="icon-base icon-end coin-spin"></div>
+      <div class="icon-base icon-end loading"></div>
     </div>
   {:else}
     {#each filteredPosts as item, index}
@@ -132,7 +132,7 @@
       >
         <div
           class="icon-base icon-end"
-          class:coin-spin={feedStore.isLoadingMore}
+          class:loading={feedStore.isLoadingMore}
         ></div>
       </div>
     {/if}
