@@ -37,6 +37,7 @@ class SettingsStore {
   enterToSend = $state(false);
   switchToMentionsOnNew = $state(true);
   theme = $state<string>('system');
+  endIcon = $state<string>('icon-coin');
   accentColor = $state('#1d9bf0');
   fontSize = $state<number>(DEFAULT_FONT_SIZE);
   customCss = $state('');
@@ -68,6 +69,11 @@ class SettingsStore {
       storageKey: 'app_theme',
       parse: (v) => (v ? v : undefined),
       apply: (store) => store.applyTheme(),
+    },
+    endIcon: {
+      storageKey: 'app_end_icon',
+      parse: (v) => (v ? v : undefined),
+      apply: (store) => store.applyEndIcon(),
     },
     accentColor: {
       storageKey: 'app_accent_color',
@@ -194,6 +200,7 @@ class SettingsStore {
 
   private applyAllSettings() {
     this.applyTheme();
+    this.applyEndIcon();
     this.applyAccentColor();
     this.applyCustomCss();
     this.applyFontSize();
@@ -303,26 +310,21 @@ class SettingsStore {
 
   private applyTheme() {
     if (typeof document === 'undefined') return;
-
-    const root = document.documentElement;
-    const themes = [];
-    for (const cls of root.classList) {
-      if (cls.startsWith('theme-')) {
-        themes.push(cls);
-      }
-    }
-    root.classList.remove(...themes);
-
+    let theme = this.theme;
     if (this.theme === 'system') {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       if (prefersDark) {
-        root.classList.add('theme-dark');
+        theme = 'dark';
       } else {
-        root.classList.add('theme-light');
+        theme = 'light';
       }
-    } else {
-      root.classList.add('theme-' + this.theme);
     }
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  private applyEndIcon() {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute('data-end-icon', this.endIcon);
   }
 
   private applyAccentColor() {

@@ -609,7 +609,7 @@
             <span
               class="icon-base no-active"
               class:icon-feed={!isMyFeedsLoading}
-              class:icon-coin={isMyFeedsLoading}
+              class:icon-end={isMyFeedsLoading}
               class:coin-spin={isMyFeedsLoading}
             ></span>
           </button>

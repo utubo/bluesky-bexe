@@ -296,7 +296,7 @@
 >
   {#if filteredPosts.length === 0 || feedStore.isLoading}
     <div class="empty-state" transition:fade={{ dulation: 100 }}>
-      <div class="end-dot coin-spin"></div>
+      <div class="icon-base icon-end coin-spin"></div>
     </div>
   {:else}
     {#each filteredPosts as item, index (item.key)}
@@ -326,7 +326,7 @@
         onclick={() => { feedStore.loadMore(); }}
       >
         <div
-          class="end-dot"
+          class="icon-base icon-end"
           class:coin-spin={feedStore.isLoadingMore}
         ></div>
       </div>
