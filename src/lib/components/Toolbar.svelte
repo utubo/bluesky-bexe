@@ -609,8 +609,8 @@
             <span
               class="icon-base no-active"
               class:icon-feed={!isMyFeedsLoading}
-              class:icon-coin={isMyFeedsLoading}
-              class:coin-spin={isMyFeedsLoading}
+              class:icon-end={isMyFeedsLoading}
+              class:loading={isMyFeedsLoading}
             ></span>
           </button>
         {:else}

@@ -12,9 +12,6 @@ const MENTIONS_MAX_PAGES = 5;
 
 export type { AppBskyActorDefs, } from "@atproto/api";
 
-type PostThreadResponse = Awaited<ReturnType<typeof AtpAgent.prototype.getPostThread>>;
-export type PostThread = PostThreadResponse['data']['thread'];
-
 export interface PostRef {
   uri: string;
   cid: string;
@@ -99,14 +96,18 @@ export function getDisplayName(author: any): string {
 }
 
 export function normalizeFeedItem(item: any): FeedItem {
+  if (!item || typeof item !== 'object') {
+    return { post: undefined, actor: undefined };
+  }
+  const post = item.post || item;
   return {
     ...item,
-    post: item.post || item,
+    post,
     actor:
       item.reason?.by ||
       item.reason?.author ||
       item.author ||
-      item.post?.author,
+      post?.author,
   }
 }
 
@@ -133,9 +134,9 @@ export async function getAuthorFeed(actor: string, cursor?: string, limit?: numb
   return toFeed(res.data.feed, res.data.cursor);
 }
 
-export async function getPostThread(uri: string, depth: number, parentHeight: number): Promise<PostThread> {
+export async function getPostThread(uri: string, depth: number, parentHeight: number): Promise<FeedItem> {
   const res = await agent.getPostThread({ uri, depth, parentHeight });
-  return res?.data?.thread
+  return normalizeFeedItem(res?.data?.thread);
 }
 
 export async function searchPosts(q: string, cursor?: string): Promise<Feed> {
@@ -372,11 +373,11 @@ export async function getMentions(cursor?: string): Promise<Feed> {
 
   // 3. Collect unique URIs for batch fetching, traversing chained replies
   const allUrisSet = new Set<string>();
+  const rootUrisToFetch = new Set<string>();
   const resolvedUserReplies: { post: any; parentUri: string }[] = [];
   const queue: string[] = [];
   const visitedUris = new Set<string>();
 
-  // Seed the queue with notification URIs
   for (const notif of notifications) {
     if (notif.uri) {
       allUrisSet.add(notif.uri);
@@ -385,6 +386,10 @@ export async function getMentions(cursor?: string): Promise<Feed> {
     const record: any = notif.record;
     if (record?.reply?.parent?.uri) {
       allUrisSet.add(record.reply.parent.uri);
+    }
+    if (record?.reply?.root?.uri) {
+      allUrisSet.add(record.reply.root.uri);
+      rootUrisToFetch.add(record.reply.root.uri);
     }
   }
 
@@ -399,25 +404,69 @@ export async function getMentions(cursor?: string): Promise<Feed> {
       for (const replyPost of replies) {
         if (replyPost?.uri) {
           allUrisSet.add(replyPost.uri);
+          if (replyPost.record?.reply?.parent?.uri) {
+            allUrisSet.add(replyPost.record.reply.parent.uri);
+          }
+          if (replyPost.record?.reply?.root?.uri) {
+            allUrisSet.add(replyPost.record.reply.root.uri);
+            rootUrisToFetch.add(replyPost.record.reply.root.uri);
+          }
           resolvedUserReplies.push({
             post: replyPost,
             parentUri: currentUri,
           });
-          // Push to queue to check if there are further replies to this reply
           queue.push(replyPost.uri);
         }
       }
     }
   }
 
-  // 4. Batch fetch all required posts in chunks of 25
-  const allUris = Array.from(allUrisSet);
-  const postMap = await fetchPostsBatch(allUris);
+  // 4. Batch fetch initial posts, then iteratively fetch ancestor (parent) posts up the chain
+  const postMap = await fetchPostsBatch(Array.from(allUrisSet));
+  const ancestorQueue: string[] = [];
+  const visitedAncestors = new Set<string>();
+
+  for (const post of postMap.values()) {
+    const parentUri = post?.record?.reply?.parent?.uri;
+    const rootUri = post?.record?.reply?.root?.uri;
+    if (parentUri && !postMap.has(parentUri)) {
+      ancestorQueue.push(parentUri);
+    }
+    if (rootUri && !postMap.has(rootUri)) {
+      ancestorQueue.push(rootUri);
+    }
+  }
+
+  while (ancestorQueue.length > 0) {
+    const nextBatchSet = new Set<string>();
+    while (ancestorQueue.length > 0) {
+      const uri = ancestorQueue.shift()!;
+      if (!uri || visitedAncestors.has(uri) || postMap.has(uri)) continue;
+      visitedAncestors.add(uri);
+      nextBatchSet.add(uri);
+    }
+
+    if (nextBatchSet.size === 0) break;
+
+    const fetchedAncestors = await fetchPostsBatch(Array.from(nextBatchSet));
+    for (const [uri, post] of fetchedAncestors.entries()) {
+      postMap.set(uri, post);
+      const parentUri = post?.record?.reply?.parent?.uri;
+      const rootUri = post?.record?.reply?.root?.uri;
+      if (parentUri && !postMap.has(parentUri) && !visitedAncestors.has(parentUri)) {
+        ancestorQueue.push(parentUri);
+      }
+      if (rootUri && !postMap.has(rootUri) && !visitedAncestors.has(rootUri)) {
+        ancestorQueue.push(rootUri);
+      }
+    }
+  }
 
   // 5. Build items array for notifications
   const notificationItems = notifications.map((notif: any) => {
     const record: any = notif.record;
     const parentUri = record?.reply?.parent?.uri;
+    const rootUri = record?.reply?.root?.uri;
     const parentPost = parentUri ? postMap.get(parentUri) : undefined;
     const resolvedPost = postMap.get(notif.uri) || notif;
 
@@ -426,6 +475,7 @@ export async function getMentions(cursor?: string): Promise<Feed> {
       reason: notif.reason,
       isRead: notif.isRead,
       indexedAt: notif.indexedAt,
+      rootUri,
       reply: parentPost ? { parent: parentPost } : undefined,
     };
   });
@@ -433,19 +483,45 @@ export async function getMentions(cursor?: string): Promise<Feed> {
   // 6. Build items array for user's own replies (including chained ones)
   const myReplyItems = resolvedUserReplies.map(ur => {
     const resolvedMyReply = postMap.get(ur.post.uri) || ur.post;
-    const parentPost = postMap.get(ur.parentUri);
+    const parentUri = ur.parentUri || resolvedMyReply.record?.reply?.parent?.uri;
+    const parentPost = parentUri ? postMap.get(parentUri) : undefined;
+    const rootUri = resolvedMyReply.record?.reply?.root?.uri;
 
     return {
       post: resolvedMyReply,
       reason: 'user_reply',
       isRead: true,
       indexedAt: resolvedMyReply.indexedAt || new Date().toISOString(),
+      rootUri,
       reply: parentPost ? { parent: parentPost } : undefined,
     };
   });
 
-  // 7. Combine both lists and sort by indexedAt descending (newest first)
-  const combinedFeed = [...notificationItems, ...myReplyItems].sort((a, b) => {
+
+  // 6.5. Include fetched ancestor / root posts so intermediate parents (like step 2) exist in the feed
+  const existingUris = new Set<string>([
+    ...notificationItems.map((i: any) => i.post?.uri).filter(Boolean),
+    ...myReplyItems.map((i: any) => i.post?.uri).filter(Boolean),
+  ]);
+
+  const contextItems: any[] = [];
+  for (const [uri, post] of postMap.entries()) {
+    if (!uri || existingUris.has(uri) || !post?.record) continue;
+    existingUris.add(uri);
+    const parentUri = post.record?.reply?.parent?.uri;
+    const parentPost = parentUri ? postMap.get(parentUri) : undefined;
+    contextItems.push({
+      post,
+      reason: rootUrisToFetch.has(uri) ? 'context_root' : 'context_parent',
+      isRead: true,
+      rootUri: post.record?.reply?.root?.uri || uri,
+      reply: parentPost ? { parent: parentPost } : undefined,
+      indexedAt: post.indexedAt || post.record?.createdAt || new Date().toISOString(),
+    });
+  }
+
+  // 7. Combine lists and sort by indexedAt descending (newest first)
+  const combinedFeed = [...notificationItems, ...myReplyItems, ...contextItems].sort((a, b) => {
     return new Date(b.indexedAt).getTime() - new Date(a.indexedAt).getTime();
   });
 

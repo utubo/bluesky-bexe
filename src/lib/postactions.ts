@@ -335,6 +335,17 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
     }
 
+    // Debug menu
+    if (import.meta.env.DEV) {
+      menuItems.push(await MenuItem.new({
+        id: 'debug_log',
+        text: 'Log JSON',
+        action: () => {
+          console.log(JSON.stringify(item, null, 2));
+        },
+      }));
+    }
+
     const menu = await Menu.new({ items: menuItems });
     await menu.popup();
   }

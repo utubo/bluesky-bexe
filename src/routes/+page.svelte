@@ -327,9 +327,9 @@
 
   async function handleSelectLatestReply() {
     await safely(async () => {
-      if (feedStore.mentionsPosts[0]) {
-        const latestItem = feedStore.mentionsPosts
-          .find(item => item.isLatestInThread) || feedStore.mentionsPosts[0];
+      if (feedStore.feeds.mentions.posts[0]) {
+        const latestItem = feedStore.feeds.mentions.posts
+          .find(item => item.isLatestInThread) || feedStore.feeds.mentions.posts[0]
         handleSelectReply(latestItem, 'reply');
       } else {
         toast.show(msg.toastNoRecentMention, 'info');
@@ -365,6 +365,7 @@
     if (isNavigatingBack || !feedSection) return;
     navigationHistory.push({
       feedHistoryEntry: feedStore.snapshotHistoryEntry(),
+      selectedPostIndex: timelineComp?.getSelectedIndex(),
       scrollTop: feedSection.scrollTop,
       composeTarget: composeTarget,
     });
@@ -383,6 +384,7 @@
 
       requestAnimationFrame(() => {
         if (feedSection) {
+          timelineComp?.selectPostByIndex(prev.selectedPostIndex);
           feedSection.scrollTo({
             top: prev.scrollTop || 0,
             behavior: 'instant'
@@ -443,7 +445,8 @@
     if (toolbarComp?.handleKeyNavigation(e)) {
       return;
     }
-    if (e.key?.toLowerCase() === 'r' && e.altKey) {
+    const value = settingsStore.keyToSettingValue(e);
+    if (value && value === settingsStore.shortcutLatestReply) {
       handleSelectLatestReply();
     } else if (e.key === 'Home') {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {

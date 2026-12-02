@@ -17,6 +17,7 @@
     highlightUri,
     onSelectUser,
     onMoveToCompose,
+    onFocusPost,
   } = $props();
 
   // ==========================================
@@ -161,6 +162,7 @@
 
   let timelineContainer = $state<HTMLDivElement | null>(null);
   let scrollParent: HTMLElement | null = null;
+  let selectedIndex = $state<String>('');
 
   onMount(() => {
     scrollParent = timelineContainer?.parentElement;
@@ -212,6 +214,18 @@
     handleOnFocus(firstPostEl);
   }
 
+  export function selectPostByIndex(index: String) {
+    selectedIndex = index;
+    const elem = timelineContainer?.querySelector(`[data-index="${index}"]`);
+    if (elem) {
+      handleOnFocus(elem, false)
+    }
+  }
+
+  export function getSelectedIndex() {
+    return selectedIndex;
+  }
+
   function handleOnNextPost(elem: HTMLElement) {
     if (!elem) return;
     const target = elem.parentElement?.nextElementSibling?.querySelector('.post.card') || elem.parentElement?.nextElementSibling;
@@ -229,18 +243,24 @@
     }
   }
 
-  function handleOnFocus(elem: HTMLElement) {
+  function handleOnFocus(elem: HTMLElement, scrollIntoTarget = true) {
     if (!timelineContainer) return;
     for (const card of timelineContainer.getElementsByClassName('focus')) {
       if (card !== elem) {
         card.classList.remove('focus');
       }
     }
-    if (!elem) return;
+    if (!elem) {
+      selectedIndex = '';
+      return;
+    }
     elem.classList.add('focus');
-    elem.parentElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (scrollIntoTarget) {
+      elem.parentElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
     if (document.activeElement !== elem) {
       elem.focus();
+      selectedIndex = elem.getAttribute('data-index');
     }
   }
 
@@ -276,7 +296,7 @@
 >
   {#if filteredPosts.length === 0 || feedStore.isLoading}
     <div class="empty-state" transition:fade={{ dulation: 100 }}>
-      <div class="end-dot coin-spin"></div>
+      <div class="icon-base icon-end loading"></div>
     </div>
   {:else}
     {#each filteredPosts as item, index (item.key)}
@@ -306,8 +326,8 @@
         onclick={() => { feedStore.loadMore(); }}
       >
         <div
-          class="end-dot"
-          class:coin-spin={feedStore.isLoadingMore}
+          class="icon-base icon-end"
+          class:loading={feedStore.isLoadingMore}
         ></div>
       </div>
     {/if}

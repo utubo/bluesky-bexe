@@ -3,9 +3,23 @@
   import { settingsStore, DEFAULT_IMAGE_FILENAME_FORMAT } from '$lib/settingsStore.svelte';
   import { msg } from '$lib/i18n.svelte';
   import { removeStoredAccount } from '$lib/auth';
-  import { openConfirmDialog } from '$lib/customDialogStore.svelte';
+  import { openConfirmDialog,openIconPickerDialog } from '$lib/customDialogStore.svelte';
   import { feedStore } from '$lib/feedStore.svelte';
   import versionImage from '../../assets/version.png';
+
+  export const END_ICON_PRESETS = [
+    'icon-coin',
+    'icon-diamond',
+    'icon-sparkle',
+    'icon-asterisk',
+    'icon-flower',
+    //
+    'icon-down',
+    'icon-star',
+    'icon-heart',
+    'icon-rocket',
+    'icon-paw',
+  ];
 
   let {
     onLogout,
@@ -73,39 +87,23 @@
     });
   }
 
-  function handleShortcutKeydown(e: KeyboardEvent) {
-    if (e.key === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey) {
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (e.key === 'Escape') {
-      settingsStore.set('shortcutActivate', '');
-      return;
-    }
-
-    const modifiers: string[] = [];
-    if (e.ctrlKey) modifiers.push('Ctrl');
-    if (e.shiftKey) modifiers.push('Shift');
-    if (e.altKey) modifiers.push('Alt');
-    if (e.metaKey) modifiers.push('Super');
-
-    const key = e.key.toUpperCase();
-    const isModifierOnly = ['CONTROL', 'SHIFT', 'ALT', 'META'].includes(key);
-
-    if (modifiers.length > 0 && !isModifierOnly) {
-      const combo = [...modifiers, key].join('+');
-      settingsStore.set('shortcutActivate', combo);
-    }
-  }
-
   async function handleRemoveAccountClick(targetAccount: string) {
     if (await openConfirmDialog(
       `${msg.dlgRemoveStoredAccount}\n${targetAccount}`
     )) {
       accounts = removeStoredAccount(targetAccount);
     }
+  }
+
+
+  async function handleEntIconClick() {
+    const selectedIcon = await openIconPickerDialog(
+      msg.settingEndIcon,
+      END_ICON_PRESETS,
+      settingsStore.endIcon ?? '',
+    );
+    if (selectedIcon === null) return;
+    settingsStore.set('endIcon', selectedIcon);
   }
 </script>
 
@@ -217,7 +215,22 @@
           readonly
           placeholder={msg.settingShortcutEmpty}
           value={settingsStore.shortcutActivate}
-          onkeydown={handleShortcutKeydown}
+          onkeydown={e => { settingsStore.setShortcutKey('shortcutActivate', e); }}
+        />
+      </div>
+    </div>
+
+    <div class="setting-item">
+      <label class="sub-label" for="shortcut-activate-input">{msg.settingShortcutReplyToLatestReply}</label>
+      <div class="shortcut-input-wrapper">
+        <input
+          id="shortcut-activate-input"
+          type="text"
+          class="setting-text-input"
+          readonly
+          placeholder={msg.settingShortcutEmpty}
+          value={settingsStore.shortcutLatestReply}
+          onkeydown={e => { settingsStore.setShortcutKey('shortcutLatestReply', e); }}
         />
       </div>
     </div>
@@ -376,7 +389,6 @@
       </select>
     </div>
 
-    <!-- Toolbar Opacity Setting -->
     <div class="setting-item">
       <label class="sub-title">{msg.settingToolbarOpacity} ({settingsStore.toolbarOpacity}%)</label>
       <div class="slider-container">
@@ -386,6 +398,13 @@
           class="toolbar-opacity-slider"
         />
       </div>
+    </div>
+
+    <div class="setting-item">
+      <label class="sub-title">{msg.settingEndIcon}</label>
+      <button class="tool-btn end-icon-btn" onclick={handleEntIconClick}>
+        <span class="icon-base icon-end"></span>
+      </button>
     </div>
 
     <div class="setting-item">
@@ -884,5 +903,11 @@
     accent-color: var(--accent-color);
     cursor: pointer;
     margin: 0;
+  }
+
+  .end-icon-btn {
+    border-radius: 6px;
+    border: 1px solid var(--border-input);
+    background-color: var(--bg-input);
   }
 </style>

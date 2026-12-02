@@ -460,6 +460,7 @@
   tabindex="0"
   role="region"
   data-uri={item?.post?.uri}
+  data-index={index}
   onfocusin={handlePostFocusin}
   onfocusout={handlePostFocusout}
   onclick={handlePostClick}

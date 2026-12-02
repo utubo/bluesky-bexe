@@ -10,6 +10,8 @@
   import { slide, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
 
+  const MAX_IMAGES = 10;
+
   // ==========================================
   // Types & Interfaces
   // ==========================================
@@ -53,6 +55,16 @@
   let textareaElem = $state<HTMLTextAreaElement | null>(null);
   let fileInputElem = $state<HTMLInputElement | null>(null);
 
+  let placeholder = $derived(
+    [
+      settingsStore.enterToSend ? msg.composerPlaceholderEnter : msg.composerPlaceholderNormal,
+      ...(
+        composeTarget ? [msg.composerPlaceholderEsc] :
+        settingsStore.shortcutLatestReply ? [fmt(msg.composerPlaceholderAltR, { shortcut: settingsStore.shortcutLatestReply })] :
+        []
+      )
+    ].join(' / ')
+  );
 
   const targetAuthor = $derived(composeTarget?.item?.post?.author || composeTarget?.item?.actor || {});
 
@@ -149,7 +161,7 @@
 
   function addImages(files: File[]) {
     for (const file of files) {
-      if (attachedImages.length >= 4) break;
+      if (attachedImages.length >= MAX_IMAGES) break;
       const previewUrl = URL.createObjectURL(file);
       attachedImages.push({ file, previewUrl });
     }
@@ -382,11 +394,7 @@
         oninput={autoResize}
         onkeydown={handleKeydown}
         onpaste={handlePaste}
-        placeholder={
-          `${settingsStore.enterToSend ? msg.composerPlaceholderEnter : msg.composerPlaceholderNormal}` +
-          " / " +
-          `${composeTarget ? msg.composerPlaceholderEsc : msg.composerPlaceholderAltR}`
-        }
+        {placeholder}
         rows="1"
         disabled={isPosting}
       ></textarea>

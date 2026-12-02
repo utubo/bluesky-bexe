@@ -4,6 +4,7 @@ const DEFAULT_FONT_SIZE = 16;
 const DEFAULT_UPDATE_DALY_INTERVAL = 45000;
 const DEFAULT_EXPANDED_COUNT = 0;
 const DEFAULT_PARTIAL_COUNT = 4;
+const DEFAULT_SHORTCUT_LATST_REPLY = 'Alt+R';
 export const DEFAULT_IMAGE_FILENAME_FORMAT = '{displayName}_{date}_{time}_{index}_{snippet}';
 
 export interface ToolbarLeftItemConfig {
@@ -36,6 +37,7 @@ class SettingsStore {
   enterToSend = $state(false);
   switchToMentionsOnNew = $state(true);
   theme = $state<string>('system');
+  endIcon = $state<string>('icon-coin');
   accentColor = $state('#1d9bf0');
   fontSize = $state<number>(DEFAULT_FONT_SIZE);
   customCss = $state('');
@@ -48,6 +50,7 @@ class SettingsStore {
   partialCount = $state<number>(DEFAULT_PARTIAL_COUNT);
   imageFileNameFormat = $state<string>(DEFAULT_IMAGE_FILENAME_FORMAT);
   shortcutActivate = $state<string>('');
+  shortcutLatestReply = $state<string>(DEFAULT_SHORTCUT_LATST_REPLY);
   showTray = $state(false);
   hideUnfollowedReplies = $state(false);
   useOldRepostFormat = $state(false);
@@ -66,6 +69,11 @@ class SettingsStore {
       storageKey: 'app_theme',
       parse: (v) => (v ? v : undefined),
       apply: (store) => store.applyTheme(),
+    },
+    endIcon: {
+      storageKey: 'app_end_icon',
+      parse: (v) => (v ? v : undefined),
+      apply: (store) => store.applyEndIcon(),
     },
     accentColor: {
       storageKey: 'app_accent_color',
@@ -128,6 +136,9 @@ class SettingsStore {
         store.applyGlobalShortcut();
       },
     },
+    shortcutLatestReply: {
+      storageKey: 'app_shortcut_latest_reply',
+    },
     showTray: {
       storageKey: 'app_show_tray',
       apply: (store) => {
@@ -189,6 +200,7 @@ class SettingsStore {
 
   private applyAllSettings() {
     this.applyTheme();
+    this.applyEndIcon();
     this.applyAccentColor();
     this.applyCustomCss();
     this.applyFontSize();
@@ -249,6 +261,40 @@ class SettingsStore {
     }
   }
 
+  keyToSettingValue(e: KeyboardEvent): string|undefined {
+    if (e.key === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      return undefined;
+    }
+    if (e.key === 'Escape') {
+      return '';
+    }
+    const modifiers: string[] = [];
+    if (e.ctrlKey) modifiers.push('Ctrl');
+    if (e.shiftKey) modifiers.push('Shift');
+    if (e.altKey) modifiers.push('Alt');
+    if (e.metaKey) modifiers.push('Super');
+
+    const upper = e.key.toUpperCase();
+    const isModifierOnly = ['CONTROL', 'SHIFT', 'ALT', 'META'].includes(upper);
+    if (modifiers.length > 0 && !isModifierOnly) {
+      const combo = [...modifiers, upper].join('+');
+      return combo;
+    }
+  }
+
+  setShortcutKey(key: SettingKey, e: KeyboardEvent) {
+    if (e.key === 'Tab' && !e.altKey && !e.metaKey && !e.ctrlKey) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+
+    const value = this.keyToSettingValue(e);
+    if (value || value === '') {
+      settingsStore.set(key, value);
+    }
+  }
+
   private saveAndApplyCss() {
     this.persist(this.configMap.customCss.storageKey, this.customCss);
     this.applyCustomCss();
@@ -264,26 +310,21 @@ class SettingsStore {
 
   private applyTheme() {
     if (typeof document === 'undefined') return;
-
-    const root = document.documentElement;
-    const themes = [];
-    for (const cls of root.classList) {
-      if (cls.startsWith('theme-')) {
-        themes.push(cls);
-      }
-    }
-    root.classList.remove(...themes);
-
+    let theme = this.theme;
     if (this.theme === 'system') {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       if (prefersDark) {
-        root.classList.add('theme-dark');
+        theme = 'dark';
       } else {
-        root.classList.add('theme-light');
+        theme = 'light';
       }
-    } else {
-      root.classList.add('theme-' + this.theme);
     }
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  private applyEndIcon() {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute('data-end-icon', this.endIcon);
   }
 
   private applyAccentColor() {
