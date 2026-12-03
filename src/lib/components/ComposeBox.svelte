@@ -415,7 +415,7 @@
         fileInputElem?.click();
       }}
       title={msg.composerSelectImage}
-      disabled={attachedImages.length >= 4}
+      disabled={attachedImages.length >= MAX_IMAGES}
     ><span class="icon-base icon-image"></span></button>
     <input
       type="file"

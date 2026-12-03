@@ -278,7 +278,6 @@
     pushHistory();
     handleSelectReply(item, 'reply');
     await feedStore.openThread(item);
-    console.log(item)
   }
 
   async function handleSearch(query: string) {
