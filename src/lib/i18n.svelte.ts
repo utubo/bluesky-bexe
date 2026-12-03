@@ -130,6 +130,8 @@ const dictionaries = {
     composerBannerUserReply: '@{authorName} さんへ返信',
     composerBannerQuote: '引用元: {authorName}',
     composerBannerNotMutual: '相互フォローではありません',
+    quickReplyPlaceholderNormal: 'Ctrl+Enterで返信',
+    quickReplyPlaceholderEnter: 'Enterで返信',
 
     trayToggle: '表示 / 非表示',
     trayQuit: '終了',
@@ -138,11 +140,12 @@ const dictionaries = {
     viewerNotFound: '画像が見つかりません',
 
     settingOperation: '操作設定',
-    settingEnterToSend: 'Enterで送信（Shift+Enterで改行）',
+    settingEnterToSend: 'Enterで送信(Shift+Enterで改行)',
+    settingQuickReply: 'ポストの下に返信欄を表示',
     settingSwitchToMentionsOnNew: '新しいメンションが来たらメンションタブに切り替える',
-    settingShowTray: 'タスクトレイにアイコンを表示（×ボタンでタスクトレイに格納）',
+    settingShowTray: 'タスクトレイにアイコンを表示(×ボタンでタスクトレイに格納)',
     settingShortcut: 'ショートカットキー',
-    settingShortcutEmpty: '未設定 (クリックして設定)',
+    settingShortcutEmpty: '未設定(クリックして設定)',
     settingShortcutActivate: 'ウィンドウを再表示して入力欄にフォーカス',
     settingShortcutReplyToLatestReply: '直近のリプライに返信',
     settingUpdateDelay: '更新/遅延表示時間',
@@ -293,6 +296,8 @@ const dictionaries = {
     composerBannerUserReply: 'Replying to @{authorName}',
     composerBannerQuote: 'Quoting: {authorName}',
     composerBannerNotMutual: 'Not mutually following',
+    quickReplyPlaceholderNormal: 'Ctrl+Enter to reply',
+    quickReplyPlaceholderEnter: 'Enter to reply',
 
     trayToggle: 'Show / Hide',
     trayQuit: 'Quit',
@@ -302,6 +307,7 @@ const dictionaries = {
 
     settingOperation: 'Operation Settings',
     settingEnterToSend: 'Enter to send (Shift+Enter for new line)',
+    settingQuickReply: 'Show reply box below posts',
     settingSwitchToMentionsOnNew: 'Switch to Mentions tab on new mention',
     settingShowTray: 'Show tray icon (hide to tray on close)',
     settingShortcut: 'Shortcut Key',

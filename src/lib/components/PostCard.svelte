@@ -1,6 +1,6 @@
 <script lang="ts">
   // Svelte
-  import { onMount, getContext, tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   // External Libraries
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
@@ -12,7 +12,7 @@
   import { safely } from '$lib/errorStore.svelte';
   import { formatPostHtml, postMentionSpan } from '$lib/richtext';
   import { formatDateTime, isSafeUrl } from '$lib/stringutils';
-  import { createPostActions, POST_ACTION_OPTIONS_KEY } from '$lib/postactions';
+  import { createPostActions, getPostActionsContext } from '$lib/postactions';
   import {
     type FeedItem,
     type AppBskyActorDefs,
@@ -31,6 +31,7 @@
   import type { TargetItem } from '$lib/components/ComposeBox.svelte';
   // Components
   import QuoteCard from './QuoteCard.svelte';
+  import QuickReply from './composer/QuickReply.svelte';
 
   let {
     item,
@@ -38,6 +39,7 @@
     expanded,
     partial,
     hasCompactPost,
+    focusedPostCard,
     isHighlighted,
     myDid,
     onSelectUser,
@@ -50,6 +52,7 @@
     expanded: boolean;
     partial: boolean;
     hasCompactPost: boolean;
+    focusedPostCard: HTMLElement | null,
     isHighlighted: boolean;
     myDid: string;
     onSelectUser?: (item: Author) => void;
@@ -58,7 +61,7 @@
     onFocus?: (elem: HTMLElement) => void;
   } = $props();
 
-  const { onReply, onUserReply, onQuote, onViewQuotes, onOpenThread, onSearch } = getContext<PostActionOptions>(POST_ACTION_OPTIONS_KEY);
+  const { onReply, onUserReply, onQuote, onViewQuotes, onOpenThread, onSearch } = getPostActionsContext();
 
   // ==========================================
   // State & Derived Data
@@ -66,6 +69,7 @@
 
   let postCard = $state<HTMLArticleElement | null>(null);
   let videoElement = $state<HTMLVideoElement | null>(null);
+  let isFocused = $derived.by(() => postCard && focusedPostCard === postCard);
   let isInView = $state(false);
   let currentViewerUrl = $state<string | null>(null);
   let isLiking = $state(false);
@@ -89,6 +93,10 @@
     }
     return '';
   });
+
+  let quickReply = $state<HTMLElement | null>(null);
+  let quickReplyHasInput = $state(false);
+  const quickReplyTarget = $derived({ type: 'reply', item });
 
   // --- Interaction Counts ---
   const replyCount = $derived(post?.replyCount ?? 0);
@@ -149,7 +157,7 @@
       if (dialog.isOpen) return;
       const viewerWindow = await WebviewWindow.getByLabel('image-viewer');
       if (viewerWindow) return;
-      postCard?.classList.remove('focus');
+      onFocus(null);
     };
     window.addEventListener('blur', handleWindowBlur);
 
@@ -228,14 +236,19 @@
   // Global Focus Management
   // ==========================================
 
-  function handlePostFocusin() {
+  function handlePostFocusin(e) {
     if (!postCard) return;
-    if (!isKeyDown && !postCard.classList.contains('focus')) {
+    if (!isKeyDown && !isFocused) {
       postCard.blur();
     } else {
       onFocus?.(postCard);
       if (likedBySomeone) {
         getLikeActors();
+      }
+      if (!postCard.contains(e.relatedTarget)) {
+        requestAnimationFrame(() => {
+          quickReply?.focusTextarea();
+        });
       }
     }
   }
@@ -245,6 +258,7 @@
   function handlePostFocusout(e: FocusEvent) {
     if (!postCard) return;
     if (!isKeyDown) return;
+    if (dialog.open) return;
     if (debounceFocusout && !e.relatedTarget) return;
     debounceFocusout = true;
     setTimeout(() => debounceFocusout = false, 0);
@@ -253,7 +267,7 @@
     if (e.relatedTarget && postCard.contains(e.relatedTarget as Node)) {
       return;
     }
-    postCard?.classList?.remove('focus');
+    onFocus(null);
   }
 
   async function handlePostClick(e: MouseEvent) {
@@ -263,14 +277,13 @@
     const target = e.target as HTMLElement;
     if (target.closest('.clickable, .action-item, a, video')) return;
     if (!postCard) return;
-    if (postCard.classList.contains('focus')) {
+    if (isFocused) {
       if (!window.getSelection()?.toString()) {
-        postCard.classList.remove('focus');
+        onFocus(null);
         postCard.blur();
       }
     } else {
-      onFocus?.(postCard);
-      postCard.focus();
+      onFocus(postCard);
     }
   }
 
@@ -445,11 +458,16 @@
       popupEmbedImages(embedImages, e);
     }
   }
+
+  function quickReplyUpdateHasInput(hasInput: boolean) {
+    quickReplyHasInput = hasInput;
+  }
 </script>
 
 <article
   bind:this={postCard}
   class="card post"
+  class:focus={isFocused}
   class:has-compact-post={hasCompactPost}
   class:expanded={expanded}
   class:partial={partial}
@@ -733,6 +751,16 @@
     <div class="continued-line"></div>
     <div class="continued thread-line"></div>
   {/if}
+
+  {#if settingsStore.quickReply && (quickReplyHasInput || isFocused)}
+    <div class="quick-reply">
+      <QuickReply
+        bind:this={quickReply}
+        composeTarget={quickReplyTarget}
+        onUpdateHasInput={quickReplyUpdateHasInput}
+      />
+    </div>
+  {/if}
 </article>
 
 <style>
@@ -936,6 +964,8 @@
     display: flex;
     flex-direction: column;
     max-width: 100%;
+    user-select: text;
+    -webkit-user-select: text;
   }
 
   .post-text-paragraph {
@@ -951,6 +981,8 @@
   .post-text-content {
     font-size: var(--font-lg);
     line-height: 1.4;
+    user-select: text;
+    -webkit-user-select: text;
   }
 
   :global(.post-link) {
@@ -1330,6 +1362,13 @@
 
   .is-latest-in-thread {
     border-bottom: 4px double var(--border-color);
+  }
+
+  .quick-reply {
+    display: none;
+  }
+  :global(.card.post.focus) .quick-reply {
+    display: block;
   }
 </style>
 

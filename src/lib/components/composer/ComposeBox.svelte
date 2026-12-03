@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, onMount } from 'svelte';
+  import { tick, onMount, onDestroy } from 'svelte';
   import { msg, fmt } from '$lib/i18n.svelte';
   import { safely } from '$lib/errorStore.svelte';
   import { settingsStore } from '$lib/settingsStore.svelte';
@@ -9,8 +9,19 @@
   import { type PostRef, type ReplyInfo, getDisplayName } from '$lib/bsky';
   import { slide, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
+  import {
+    MAX_IMAGES,
+    type AttachedImage,
+    appendAttachedImages,
+    removeAttachedImageAt,
+    clearAttachedImages,
+    extractImagesFromClipboard,
+    extractImagesFromDrop,
+  } from '$lib/imageAttachment';
+  import ImageAttachmentBar from './ImageAttachmentBar.svelte';
+  import { createComposeExecutor, isEnterSubmitKey } from '$lib/composerSubmit';
 
-  const MAX_IMAGES = 10;
+  const executeComposePost = createComposeExecutor();
 
   // ==========================================
   // Types & Interfaces
@@ -22,23 +33,16 @@
     item: FeedItem;
   }
 
-  interface AttachedImage {
-    file: File;
-    previewUrl: string;
-  }
-
   let {
     composeTarget = null,
     tags = [],
     onCancel,
-    onPostSuccess,
     onMoveToTimeline,
     onRemoveTag,
   }: {
     composeTarget: ComposeTarget | null;
     tags: string[];
     onCancel: () => void;
-    onPostSuccess: (replyInfo?: ReplyInfo) => Promise<void> | void;
     onMoveToTimeline: () => Promise<void> | void;
     onRemoveTag: (tag: string) => void;
   } = $props();
@@ -113,6 +117,11 @@
     autoResize();
   });
 
+  onDestroy(() => {
+    // Release object URLs when component unmounts
+    attachedImages = clearAttachedImages(attachedImages);
+  });
+
   // ==========================================
   // Image Handling (Select, Drop, Paste, Remove)
   // ==========================================
@@ -120,56 +129,28 @@
   function handleFileSelect(e: Event) {
     const files = (e.target as HTMLInputElement).files;
     if (!files) return;
-    addImages(Array.from(files));
+    attachedImages = appendAttachedImages(attachedImages, files, MAX_IMAGES);
     (e.target as HTMLInputElement).value = "";
   }
 
   export function handleDrop(e: DragEvent) {
     e.preventDefault();
-    const files = e.dataTransfer?.files;
-    if (!files) return;
-
-    const imageFiles: File[] = [];
-    for (const file of files) {
-      if (file.type.startsWith('image/')) {
-        imageFiles.push(file);
-      }
-    }
-
+    const imageFiles = extractImagesFromDrop(e);
     if (imageFiles.length > 0) {
-      addImages(imageFiles);
+      attachedImages = appendAttachedImages(attachedImages, imageFiles, MAX_IMAGES);
     }
   }
 
   function handlePaste(e: ClipboardEvent) {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-
-    const imageFiles: File[] = [];
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        const file = item.getAsFile();
-        if (file) imageFiles.push(file);
-      }
-    }
-
+    const imageFiles = extractImagesFromClipboard(e);
     if (imageFiles.length > 0) {
       e.preventDefault();
-      addImages(imageFiles);
-    }
-  }
-
-  function addImages(files: File[]) {
-    for (const file of files) {
-      if (attachedImages.length >= MAX_IMAGES) break;
-      const previewUrl = URL.createObjectURL(file);
-      attachedImages.push({ file, previewUrl });
+      attachedImages = appendAttachedImages(attachedImages, imageFiles, MAX_IMAGES);
     }
   }
 
   function removeImage(index: number) {
-    URL.revokeObjectURL(attachedImages[index].previewUrl);
-    attachedImages.splice(index, 1);
+    attachedImages = removeAttachedImageAt(attachedImages, index);
   }
 
   // ==========================================
@@ -177,82 +158,31 @@
   // ==========================================
 
   async function handlePost() {
-    if (!postContent.trim() && attachedImages.length === 0) return;
-
-    isPosting = true;
-    await safely(async () => {
-      let finalContent = postContent;
-      let replyInfo: ReplyInfo | undefined = undefined;
-      let quoteTarget = undefined;
-
-      if (composeTarget) {
-        const post = composeTarget.item.post;
-        if (composeTarget.type === 'reply') {
-          const parent = { uri: post.uri, cid: post.cid };
-          const existingRecord = post.record as any;
-          const root = existingRecord?.reply?.root || { uri: post.uri, cid: post.cid };
-          replyInfo = { parent, root };
-        } else if (composeTarget.type === 'user_reply') {
-          const handle = targetAuthor.handle;
-          if (handle && !postContent.startsWith(`@${handle}`)) {
-            finalContent = `@${handle} ${finalContent}`;
-          }
-        } else if (composeTarget.type === 'quote') {
-          quoteTarget = { uri: post.uri, cid: post.cid };
-        }
-        feedStore.invalidateCache('mentions');
-      }
-
-      // Use the shared builder function for final submission content
-      finalContent = buildFullContent(finalContent, tags);
-
-      const result = await (async () => {
-        if (attachedImages.length > 0) {
-          const imagePayloads = attachedImages.map(img => ({
-            blob: img.file,
-            alt: ""
-          }));
-          return await postWithImages(finalContent, imagePayloads, replyInfo, quoteTarget, nsfw);
-        } else if (replyInfo) {
-          return await postReply(finalContent, replyInfo.parent, replyInfo.root);
-        } else if (quoteTarget) {
-          return await postQuote(finalContent, quoteTarget);
-        } else {
-          return await postText(finalContent);
-        }
-      })();
-
-      attachedImages.forEach(img => URL.revokeObjectURL(img.previewUrl));
-      attachedImages = [];
-      postContent = '';
-
-      await tick();
-      autoResize();
-
-      onCancel?.();
-      await onPostSuccess(result);
-      nsfw = false;
-    }, msg.toastPostFailed);
-    isPosting = false;
+    await executeComposePost({
+      content: postContent,
+      tags,
+      composeTarget,
+      targetAuthor,
+      attachedImages,
+      nsfw,
+      isEmpty: !postContent.trim() && attachedImages.length === 0,
+      onSetPosting: (v) => { isPosting = v; },
+      onResetState: (cleared) => {
+        attachedImages = cleared;
+        postContent = '';
+        nsfw = false;
+      },
+      onAfterTick: async () => {
+        autoResize();
+        onCancel?.();
+      },
+    });
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    if (e.nativeEvent?.isComposing) return;
-
-    if (e.key === 'Enter') {
-      if (settingsStore.enterToSend) {
-        if (!e.shiftKey) {
-          e.preventDefault();
-          handlePost();
-          return;
-        }
-      } else {
-        if (e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          handlePost();
-          return;
-        }
-      }
+    if (isEnterSubmitKey(e)) {
+      handlePost();
+      return;
     }
 
     if (e.key === 'Escape') {
@@ -351,27 +281,12 @@
     </div>
   {/if}
 
-  {#if attachedImages.length > 0}
-    <div class="attached-images-preview">
-      {#each attachedImages as img, idx}
-        <div class="thumb-wrapper">
-          <img src={img.previewUrl} alt="attachment" />
-          <button type="button" class="remove-thumb-btn" onclick={() => removeImage(idx)} title={msg.composerRemoveImage}>
-            <span class="icon-base icon-close" style="width: 12px; height: 12px; stroke-width: 3;"></span>
-          </button>
-        </div>
-      {/each}
-      <button
-        type="button"
-        class="tool-btn nsfw-btn"
-        class:active={nsfw}
-        onclick={() => { nsfw = !nsfw }}
-        title={msg.composerNSFW}
-      >
-        <span class="icon-base icon-nsfw"></span>
-      </button>
-    </div>
-  {/if}
+  <!-- Render attached image previews above the input area -->
+  <ImageAttachmentBar
+    images={attachedImages}
+    bind:nsfw
+    onRemove={removeImage}
+  />
 
   {#if tags.length !== 0}
     <div class="tag-container">
@@ -509,47 +424,6 @@
     color: var(--text-main);
   }
 
-  .attached-images-preview {
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-  }
-  .thumb-wrapper {
-    position: relative;
-    width: 56px;
-    height: 56px;
-    border-radius: 6px;
-    overflow: hidden;
-    flex-shrink: 0;
-    border: 1px solid var(--border-color);
-  }
-  .thumb-wrapper img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .remove-thumb-btn {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    background: #000c;
-    color: white;
-    border: none;
-    border-radius: 50%;
-    width: 20px;
-    height: 20px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    transition: background 0.2s;
-  }
-  .remove-thumb-btn:hover {
-    background: var(--danger-color);
-  }
-
   .compose-input-container {
     display: flex;
     gap: 8px;
@@ -568,6 +442,7 @@
     color: var(--text-main);
     outline: none;
     font-family: inherit;
+    font-size: 0.95em;
     line-height: 1.5;
     padding: 4px 0;
     min-height: calc(1.4em + 4px);
@@ -625,17 +500,5 @@
 
   .tag:hover, .tag:focus {
     background-color: var(--bg-btn-hover);
-  }
-
-  .nsfw-btn {
-    display: flex;
-    align-items: end;
-    padding: 0px;
-    background: none !important;
-  }
-
-  .tool-btn.nsfw-btn:hover, .tool-btn.nsfw-btn:focus {
-    background-color: var(--bg-gray-hover);
-    color: var(--text-main);
   }
 </style>

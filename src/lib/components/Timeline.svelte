@@ -163,6 +163,7 @@
   let timelineContainer = $state<HTMLDivElement | null>(null);
   let scrollParent: HTMLElement | null = null;
   let selectedIndex = $state<String>('');
+  let focusedPostCard = $state<HTMLElement | null>(null);
 
   onMount(() => {
     scrollParent = timelineContainer?.parentElement;
@@ -243,24 +244,22 @@
     }
   }
 
-  function handleOnFocus(elem: HTMLElement, scrollIntoTarget = true) {
+  function handleOnFocus(elem: HTMLElement | null, scrollIntoTarget = true) {
     if (!timelineContainer) return;
-    for (const card of timelineContainer.getElementsByClassName('focus')) {
-      if (card !== elem) {
-        card.classList.remove('focus');
-      }
-    }
+
+    focusedPostCard = elem;
+
     if (!elem) {
       selectedIndex = '';
       return;
     }
-    elem.classList.add('focus');
+
     if (scrollIntoTarget) {
-      elem.parentElement.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      elem.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     if (document.activeElement !== elem) {
       elem.focus();
-      selectedIndex = elem.getAttribute('data-index');
+      selectedIndex = elem.getAttribute('data-index') ?? '';
     }
   }
 
@@ -311,6 +310,7 @@
           {myDid}
           {onSelectUser}
           {hasCompactPost}
+          {focusedPostCard}
           expanded={isExpanded}
           partial={!isExpanded && item.partial}
           isHighlighted={(item?.post?.uri) === highlightUri}
