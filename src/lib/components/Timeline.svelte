@@ -254,12 +254,15 @@
       return;
     }
 
-    if (scrollIntoTarget) {
-      elem.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (document.activeElement === elem) {
+      return;
     }
-    if (document.activeElement !== elem) {
-      elem.focus();
-      selectedIndex = elem.getAttribute('data-index') ?? '';
+    elem.focus();
+    selectedIndex = elem.getAttribute('data-index') ?? '';
+    if (scrollIntoTarget) {
+      setTimeout(() => {
+        elem.parentElement?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }, 5);
     }
   }
 
