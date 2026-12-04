@@ -415,7 +415,7 @@
   -webkit-mask-image: var(--svg-end);
   mask-image: var(--svg-end);
 }
-.loading {
+.icon-base.loading {
   animation: var(--loading) 1s infinite linear;
   transform-style: preserve-3d;
 }
