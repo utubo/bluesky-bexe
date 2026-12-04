@@ -58,7 +58,7 @@
   // ==========================================
 
   export function focusTextarea() {
-    textareaElem?.focus();
+    textareaElem?.focus({ preventScroll: true });
   }
 
   export function focus() {
