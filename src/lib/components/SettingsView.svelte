@@ -125,6 +125,15 @@
     <label class="switch-label">
       <input
         type="checkbox"
+        checked={settingsStore.quickReply}
+        onchange={() => settingsStore.toggle('quickReply')}
+      />
+      <span class="switch-text">{msg.settingQuickReply}</span>
+    </label>
+
+    <label class="switch-label">
+      <input
+        type="checkbox"
         checked={settingsStore.switchToMentionsOnNew}
         onchange={() => settingsStore.toggle('switchToMentionsOnNew')}
       />

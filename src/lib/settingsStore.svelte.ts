@@ -58,6 +58,7 @@ class SettingsStore {
   enableProcessMentions = $state(false);
   toolbarOpacity = $state(0);
   toolbarLeftItems = $state<ToolbarLeftItemConfig[]>([...DEFAULT_LEFT_ITEMS]);
+  quickReply = $state(true);
 
   private cssUpdateTimer: any = null;
 
@@ -163,6 +164,9 @@ class SettingsStore {
         }
       },
       serialize: (val) => JSON.stringify(val),
+    },
+    quickReply: {
+      storageKey: 'app_quick_reply',
     },
   };
 

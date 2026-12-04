@@ -1,7 +1,6 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core';
   import { onMount } from "svelte";
-  import { setContext } from 'svelte';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
   import { dialog } from '$lib/dialog.svelte';
@@ -26,10 +25,9 @@
   import Timeline from '$lib/components/Timeline.svelte';
   import Notifications from '$lib/components/Notifications.svelte';
   import Toolbar from '$lib/components/Toolbar.svelte';
-  import ComposeBox from '$lib/components/ComposeBox.svelte';
+  import ComposeBox from '$lib/components/composer/ComposeBox.svelte';
   import SettingsView from '$lib/components/SettingsView.svelte';
   import ScrollBar from '$lib/components/ScrollBar.svelte';
-  import { POST_ACTION_OPTIONS_KEY, type PostActionOptions } from '$lib/postactions';
   import type { ComposeTarget, TargetReplyType } from '$lib/components/ComposeBox.svelte';
   import {
     getStoredAccount,
@@ -37,6 +35,8 @@
     saveOrUpdateAccount,
     type StoredAccount
   } from '$lib/auth';
+  import { setPostActionsContext} from '$lib/postactions';
+  import { setComposeContext } from '$lib/composerSubmit';
 
   let storedAccounts = $state<StoredAccount[]>(getStoredAccounts());
   let handle = $state("");
@@ -278,7 +278,6 @@
     pushHistory();
     handleSelectReply(item, 'reply');
     await feedStore.openThread(item);
-    console.log(item)
   }
 
   async function handleSearch(query: string) {
@@ -470,7 +469,7 @@
     }
   }
 
-  const postActionOptions: PostActionOptions = {
+  setPostActionsContext({
     onReply: (item) => handleSelectReply(item, 'reply'),
     onUserReply: (actor) => handleSelectReply({ actor, withPostAction: true }, 'user_reply'),
     onQuote: (item) => handleSelectReply(item, 'quote'),
@@ -479,8 +478,10 @@
     onSearch: handleSearch,
     onAddTag: handleAddTag,
     onSelectFeed: (myFeed) => handleSelectFeed(myFeed),
-  };
-  setContext(POST_ACTION_OPTIONS_KEY, postActionOptions);
+  });
+  setComposeContext({
+    onPostSuccess: handlePostSuccess,
+  })
 </script>
 
 <main
@@ -544,7 +545,6 @@
                 {composeTarget}
                 {tags}
                 onCancel={() => composeTarget = null}
-                onPostSuccess={handlePostSuccess}
                 onMoveToTimeline={timelineComp?.focusFirstPost}
                 onGoBack={() => handleGoBack()}
                 onRemoveTag={handleRemoveTag}

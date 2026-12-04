@@ -1,9 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/svelte';
-import { tick } from 'svelte';
-import ComposeBox from '$lib/components/ComposeBox.svelte';
-import { getDisplayName } from '$lib/bsky';
+import ComposeBox from '$lib/components/composer/ComposeBox.svelte';
 
 // Mock external dependencies
 vi.mock('$lib/i18n.svelte', () => ({
@@ -48,6 +46,7 @@ vi.mock('$lib/bsky', () => ({
 
 vi.mock('$lib/feedStore.svelte', () => ({
   feedStore: {
+    invalidateCache: vi.fn(),
     invalidateMentionCache: vi.fn(),
   },
 }));
@@ -60,7 +59,6 @@ describe('ComposeBox.svelte', () => {
   it('should render textarea with correct placeholder', () => {
     const { getByRole } = render(ComposeBox, {
       props: {
-        onPostSuccess: vi.fn(),
         onMoveToTimelineTab: vi.fn(),
         onMoveToTimeline: vi.fn(),
       },
@@ -74,14 +72,13 @@ describe('ComposeBox.svelte', () => {
   it('should allow typing and check hasAny helper method', async () => {
     const componentRef = render(ComposeBox, {
       props: {
-        onPostSuccess: vi.fn(),
         onMoveToTimelineTab: vi.fn(),
         onMoveToTimeline: vi.fn(),
       },
     });
 
     const textarea = componentRef.getByRole('textbox') as HTMLTextAreaElement;
-    
+
     // Initially empty
     expect(componentRef.component.hasAny()).toBe(false);
 
@@ -108,7 +105,6 @@ describe('ComposeBox.svelte', () => {
       props: {
         composeTarget,
         onCancel: vi.fn(),
-        onPostSuccess: vi.fn(),
         onMoveToTimelineTab: vi.fn(),
         onMoveToTimeline: vi.fn(),
       },
@@ -118,13 +114,11 @@ describe('ComposeBox.svelte', () => {
     expect(getByText('Original post snippet here...')).toBeTruthy();
   });
 
-  it('should execute post submission and trigger postText with correct result passed to onPostSuccess', async () => {
-    const onPostSuccess = vi.fn();
+  it('should execute post submission and trigger postText', async () => {
     const onMoveToTimelineTab = vi.fn();
 
     const { getByRole } = render(ComposeBox, {
       props: {
-        onPostSuccess,
         onMoveToTimelineTab,
         onMoveToTimeline: vi.fn(),
       },
@@ -145,14 +139,11 @@ describe('ComposeBox.svelte', () => {
     });
     textarea.dispatchEvent(event);
 
-    await tick();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
     const { postText } = await import('$lib/bsky');
-    
-    // If postText was invoked, the IIFE executed successfully.
-    // If someone removes the "()" from "await (async () => { ... })();", postText will NOT be called and this expect will fail.
-    expect(postText).toHaveBeenCalledWith('Test post submission');
-    expect(onPostSuccess).toHaveBeenCalledWith({ uri: 'at://test/post', cid: 'cid123' });
+
+    await vi.waitFor(() => {
+      expect(postText).toHaveBeenCalledWith('Test post submission', false);
+      expect(textarea.value).toBe('');
+    });
   });
 });

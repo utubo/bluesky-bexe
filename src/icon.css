@@ -32,6 +32,7 @@
   --svg-nsfw: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><mask id='cutout'><rect x='1.5' y='1.5' width='21' height='21' rx='3' fill='white'/><text x='12' y='10.5' font-size='7.5' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='black'>NS</text><text x='12' y='18' font-size='7.5' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='black'>FW</text></mask><rect x='0' y='0' width='24' height='24' fill='black' mask='url(%23cutout)'/></svg>");
   --svg-close: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><line x1='18' y1='6' x2='6' y2='18'></line><line x1='6' y1='6' x2='18' y2='18'></line></svg>");
   --svg-not-mutual: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><line x1='17' y1='8' x2='23' y2='14'/><line x1='23' y1='8' x2='17' y2='14'/></svg>");
+  --svg-quick-reply: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v6a4 4 0 0 0 4 4h10"/><polyline points="15 9 20 14 15 19"/></svg>');
 
   /* notifications */
   --svg-heart-via-repost: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 1.48-.51 2.86-1.41 4.13-.69-.4-1.5-.63-2.34-.63-2.62 0-4.75 2.13-4.75 4.75 0 1.38.59 2.62 1.53 3.49-.99.95-2.04 1.88-3.03 2.11zm6.25-7.35l2.75 2.5h-2v2.5h-3v-1.5h1.5v-1h-2l2.75-2.5zm0 7l-2.75-2.5h2v-2.5h3v1.5h-1.5v1h2l-2.75 2.5z'/></svg>");
@@ -363,6 +364,12 @@
   background-color: currentColor;
   -webkit-mask-image: var(--svg-not-mutual);
   mask-image: var(--svg-not-mutual);
+}
+
+.icon-quick-reply {
+  background-color: currentColor;
+  -webkit-mask-image: var(--svg-quick-reply);
+  mask-image: var(--svg-quick-reply);
 }
 
 .icon-reset {

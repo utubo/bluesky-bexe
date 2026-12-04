@@ -1,4 +1,4 @@
-import { getContext } from 'svelte';
+import { setContext, getContext } from 'svelte';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { Menu, MenuItem, PredefinedMenuItem } from '@tauri-apps/api/menu';
@@ -21,22 +21,36 @@ import { feedStore, type Author } from '$lib/feedStore.svelte';
 import { savePostImage } from '$lib/imageSave';
 import { openConfirmDialog } from '$lib/customDialogStore.svelte';
 
-export const POST_ACTION_OPTIONS_KEY = 'post_actions';
+const POST_ACTIONS_CONTEXT_KEY = 'post_actions';
 
-export interface PostActionOptions {
-  onReply?: (item: FeedItem) => void;
-  onUserReply?: (item: Author) => void;
-  onQuote?: (item: FeedItem) => void;
-  onViewQuotes?: (item: FeedItem) => void;
-  onOpenThread?: (item: FeedItem) => void;
-  onSearch?: (item: string) => void;
-  onAddTag?: (item: string) => void;
-  onSelectFeed?: (item: MyFeed) => void;
+export interface PostActionsContextOptions {
+  onReply: (item: FeedItem) => void;
+  onUserReply: (item: Author) => void;
+  onQuote: (item: FeedItem) => void;
+  onViewQuotes: (item: FeedItem) => void;
+  onOpenThread: (item: FeedItem) => void;
+  onSearch: (item: string) => void;
+  onAddTag: (item: string) => void;
+  onSelectFeed: (item: MyFeed) => void;
+}
+
+/**
+ * Register composer context options in a parent component.
+ */
+export function setPostActionsContext(options: PostActionsContextOptions): PostActionsContextOptions {
+  return setContext<PostActionsContextOptions>(POST_ACTIONS_CONTEXT_KEY, options);
+}
+
+/**
+ * Read composer context options during component initialization.
+ */
+export function getPostActionsContext(): PostActionsContextOptions | undefined {
+  return getContext<PostActionsContextOptions>(POST_ACTIONS_CONTEXT_KEY);
 }
 
 export function createPostActions(getItem: { item: FeedItem }) {
   const { item } = getItem;
-  const act = getContext<PostActionOptions>(POST_ACTION_OPTIONS_KEY);
+  const act = getPostActionsContext();
   const getPost = () => item?.post || item;
   const getAuthor = () => getPost()?.author;
   const isLiked = () => !!getPost()?.viewer?.like;
@@ -87,7 +101,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
   }
 
   async function viewQuotes() {
-    if (act.onViewQuotes) act.onViewQuotes(item);
+    act?.onViewQuotes(item);
   }
 
   /** Toggle bookmark status */
@@ -174,8 +188,8 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
       menuItems.push(await MenuItem.new({
         id: 'search_text',
-        text: msg.menuSearch,
-        action: () => { if (act.onSearch) act.onSearch(text); },
+        text: msg.navSearch,
+        action: () => { act?.onSearch(text); },
       }));
       menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
     }
@@ -186,7 +200,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       menuItems.push(await MenuItem.new({
         id: 'add_tag',
         text: msg.menuAddTagToComposer,
-        action: () => { if (act.onAddTag) act.onAddTag(target.textContent); },
+        action: () => { act?.onAddTag(target.textContent); },
       }));
       menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
     }
@@ -210,9 +224,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
     menuItems.push(await MenuItem.new({
       id: 'open_thread',
       text: msg.menuOpenThread,
-      action: () => {
-        if (act.onOpenThread) act.onOpenThread(item);
-      },
+      action: () => { act?.onOpenThread(item); },
     }));
 
     if (!isPostMoreBtn) {
@@ -237,9 +249,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
     menuItems.push(await MenuItem.new({
       id: 'quote',
       text: msg.menuQuote,
-      action: () => {
-        if (act.onQuote) act.onQuote(item);
-      },
+      action: () => { act?.onQuote(item); },
     }));
 
     // Bookmark
@@ -258,9 +268,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       menuItems.push(await MenuItem.new({
         id: 'reply',
         text: msg.menuReply,
-        action: () => {
-          if (act.onReply) act.onReply(item);
-        },
+        action: () => { act?.onReply(item); },
       }));
     }
 
@@ -268,9 +276,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       menuItems.push(await MenuItem.new({
         id: 'reply-to-user',
         text: msg.menuReplyToUser,
-        action: () => {
-          if (act.onUserReply) act.onUserReply(post?.author || item.actor);
-        },
+        action: () => { act?.onUserReply(post?.author || item.actor); },
       }));
 
       if (!isPostMoreBtn) {
