@@ -90,12 +90,8 @@
     [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(totalContent)].length
   );
 
-  export function hasAny() {
+  export function hasInput() {
     return !!postContent || attachedImages.length > 0;
-  }
-
-  export function hasText() {
-    return !!postContent;
   }
 
   // ==========================================
@@ -171,8 +167,6 @@
         attachedImages = cleared;
         postContent = '';
         nsfw = false;
-      },
-      onAfterTick: async () => {
         autoResize();
         onCancel?.();
       },
