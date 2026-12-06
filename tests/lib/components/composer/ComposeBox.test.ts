@@ -69,7 +69,7 @@ describe('ComposeBox.svelte', () => {
     expect(textarea.placeholder).toContain('Press Enter to post');
   });
 
-  it('should allow typing and check hasAny helper method', async () => {
+  it('should allow typing and check hasInput helper method', async () => {
     const componentRef = render(ComposeBox, {
       props: {
         onMoveToTimelineTab: vi.fn(),
@@ -80,12 +80,12 @@ describe('ComposeBox.svelte', () => {
     const textarea = componentRef.getByRole('textbox') as HTMLTextAreaElement;
 
     // Initially empty
-    expect(componentRef.component.hasAny()).toBe(false);
+    expect(componentRef.component.hasInput()).toBe(false);
 
     // Type content
     await fireEvent.input(textarea, { target: { value: 'Hello Bluesky!' } });
     expect(textarea.value).toBe('Hello Bluesky!');
-    expect(componentRef.component.hasAny()).toBe(true);
+    expect(componentRef.component.hasInput()).toBe(true);
   });
 
   it('should render target banner when composeTarget is provided', () => {

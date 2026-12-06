@@ -524,7 +524,7 @@
           class:collapsed={
             !isWindowFocused &&
             settingsStore.autoHideHeaderOnBlur &&
-            !composeBoxComp?.hasAny()
+            !composeBoxComp?.hasInput()
           }
         >
           <div class="header-inner-content">
