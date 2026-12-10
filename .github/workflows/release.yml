@@ -107,9 +107,9 @@ jobs:
             - Tauri & Tauri Plugins (MIT / Apache-2.0)
             - Svelte & SvelteKit (MIT)
             - Vite (MIT)
-            - Serde & Serde_json (MIT / Apache-2.0)" \
-            - omggif (MIT) \
-            - mp4-muxer (MIT)
+            - Serde & Serde_json (MIT / Apache-2.0)"
+            - omggif (MIT)
+            - mp4-muxer (MIT) \
             src-tauri/target/release/bundle/nsis/*.exe \
             src-tauri/target/release/bundle/msi/*.msi \
             src-tauri/target/release/bexe.exe
