@@ -501,7 +501,7 @@
   }}
 >
   {#if isLoading}
-    <div class="loading-box"></div>
+    <div></div>
   {:else if !isLoggedIn}
     <LoginForm
       bind:handle

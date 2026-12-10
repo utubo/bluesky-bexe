@@ -146,20 +146,10 @@ body {
 /* ==========================================
    3. Common UI & Forms
    ========================================== */
-.loading-box {
-  text-align: center;
-  padding: 100px 0;
-  color: var(--text-muted);
-}
-
 .card {
   background-color: var(--bg-card);
   padding: 4px;
   border-bottom: 1px solid var(--border-color);
-}
-
-.login-box {
-  margin-top: 60px;
 }
 
 .field {

@@ -1,6 +1,6 @@
 {
   "name": "bexe",
-  "version": "0.1.0",
+  "version": "1.6.3",
   "description": "",
   "type": "module",
   "scripts": {
@@ -23,7 +23,9 @@
     "@tauri-apps/plugin-fs": "^2.7.1",
     "@tauri-apps/plugin-http": "^2.8.3",
     "@tauri-apps/plugin-opener": "^2.7.0",
-    "hls.js": "^1.7.3"
+    "hls.js": "^1.7.3",
+    "mp4-muxer": "^5.2.2",
+    "omggif": "^1.0.10"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.10",
@@ -32,6 +34,7 @@
     "@tauri-apps/cli": "^2.12.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/svelte": "^5.4.2",
+    "@types/omggif": "^1.0.5",
     "happy-dom": "^21.0.4",
     "svelte": "^5.56.3",
     "svelte-check": "^4.6.0",

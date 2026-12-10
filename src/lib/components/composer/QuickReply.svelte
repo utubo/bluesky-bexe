@@ -1,10 +1,7 @@
 <script lang="ts">
-  import { onMount, onDestroy, getContext, tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { msg } from '$lib/i18n.svelte';
-  import { safely } from '$lib/errorStore.svelte';
   import { settingsStore } from '$lib/settingsStore.svelte';
-  import { postReply, postWithImages } from '$lib/bsky';
-  import { feedStore } from '$lib/feedStore.svelte';
   import { setSkipBlurScroll } from '$lib/windowState';
   import { dialog } from '$lib/dialog.svelte';
   import {
@@ -18,12 +15,13 @@
   import ImageAttachmentBar from './ImageAttachmentBar.svelte';
   import type { ComposeTarget } from './ComposeBox.svelte';
   import { createComposeExecutor, isEnterSubmitKey } from '$lib/composerSubmit';
+
   let {
     composeTarget = null,
     onUpdateHasInput,
   }: {
     composeTarget: ComposeTarget | null;
-    onUpdateHasInput: (hasInput: boolean) => void,
+    onUpdateHasInput: (hasInput: boolean) => void;
   } = $props();
 
   const executeComposePost = createComposeExecutor();
@@ -32,7 +30,7 @@
   // State & References
   // ==========================================
 
-  let postContent = $state("");
+  let postContent = $state('');
   let isPosting = $state(false);
   let attachedImages = $state<AttachedImage[]>([]);
   let nsfw = $state(false);
@@ -72,10 +70,6 @@
     textareaElem.style.height = `${Math.max(textareaElem.scrollHeight, 24)}px`;
   }
 
-  onMount(() => {
-    autoResize();
-  });
-
   onDestroy(() => {
     // Release object URLs when component unmounts
     attachedImages = clearAttachedImages(attachedImages);
@@ -89,7 +83,7 @@
     const files = (e.target as HTMLInputElement).files;
     if (!files) return;
     attachedImages = appendAttachedImages(attachedImages, files, MAX_IMAGES);
-    (e.target as HTMLInputElement).value = "";
+    (e.target as HTMLInputElement).value = '';
     handleUpdateHasInput();
   }
 
@@ -114,19 +108,19 @@
 
   function handleUpdateHasInput() {
     requestAnimationFrame(() => {
-      onUpdateHasInput(postContent.length || attachedImages.length);
+      onUpdateHasInput(Boolean(postContent.length || attachedImages.length));
     });
   }
 
   async function handlePost() {
     await executeComposePost({
       content: postContent,
-      tags: [], // or `tags` in ComposeBox
+      tags: [],
       composeTarget,
       attachedImages,
       nsfw,
       isEmpty: !postContent.trim() && attachedImages.length === 0,
-      canSubmit: composeTarget?.type === 'reply', // in QuickReply
+      canSubmit: composeTarget?.type === 'reply',
       onSetPosting: (v) => { isPosting = v; },
       onResetState: async (cleared) => {
         attachedImages = cleared;
@@ -156,7 +150,7 @@
     if (e.key === 'ArrowDown') {
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
         e.stopPropagation();
-      } else if (textareaElem?.selectionStart < postContent.length) {
+      } else if (textareaElem && textareaElem.selectionStart < postContent.length) {
         e.stopPropagation();
       }
       return;
@@ -172,9 +166,9 @@
 <section class="compose-box">
   <div
     class="quick-reply-input-row"
-    onmousedown={e => { e.stopPropagation(); }}
-    onclick={e => { e.stopPropagation(); }}
-    onfocusin={e => { e.stopPropagation(); }}
+    onmousedown={(e) => { e.stopPropagation(); }}
+    onclick={(e) => { e.stopPropagation(); }}
+    onfocusin={(e) => { e.stopPropagation(); }}
   >
     <div class="input-wrapper">
       <textarea
@@ -201,7 +195,7 @@
     <button
       type="button"
       class="tool-btn"
-      onclick={e => {
+      onclick={() => {
         setSkipBlurScroll();
         dialog.isOpen = true;
         fileInputElem?.click();
@@ -214,7 +208,7 @@
       accept="image/*"
       multiple
       bind:this={fileInputElem}
-      onchange={e => {
+      onchange={(e) => {
         handleFileSelect(e);
         handleCloseDialog();
       }}
