@@ -184,11 +184,16 @@ export function createPostActions(getItem: { item: FeedItem }) {
     const cid = post?.cid;
     if (!uri || !cid) return;
     const actionIds = settingsStore.postActionItems;
-
-    const menuItems = [];
     const target = e.target as HTMLElement;
-
     const isPostMoreBtn = target?.classList?.contains('post-more-btn');
+    const menuItems = [];
+    let sepIndex = 0;
+    const addSep = async () => {
+      if (menuItems.length !== sepIndex) {
+        menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
+        sepIndex = menuItems.length;
+      }
+    };
 
     // Default text menus
     const href = target.getAttribute('href');
@@ -213,9 +218,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
     }
 
-    if (menuItems.length) {
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-    }
+    await addSep();
 
     // Hashtag
     const tag = target.classList.contains('post-tag');
@@ -241,9 +244,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
     }
 
-    if (menuItems.length) {
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-    }
+    await addSep();
 
     // Reply
     menuItems.push(await MenuItem.new({
@@ -305,9 +306,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
     }
 
-    if (menuItems.length) {
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-    }
+    await addSep();
 
     if (author) {
       menuItems.push(await MenuItem.new({
@@ -340,7 +339,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
 
     // Delete post
     if (author.did === feedStore.myDid) {
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
+      await addSep();
       menuItems.push(await MenuItem.new({
         id: 'delete_post',
         text: msg.delete,
@@ -358,7 +357,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
 
     // Debug menu
     if (import.meta.env.DEV) {
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
+      await addSep();
       menuItems.push(await MenuItem.new({
         id: 'debug_log',
         text: 'Log JSON',
