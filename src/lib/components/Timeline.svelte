@@ -257,7 +257,7 @@
     if (document.activeElement === elem) {
       return;
     }
-    elem.focus();
+    elem.focus({ preventScroll: true });
     selectedIndex = elem.getAttribute('data-index') ?? '';
     if (scrollIntoTarget) {
       setTimeout(() => {

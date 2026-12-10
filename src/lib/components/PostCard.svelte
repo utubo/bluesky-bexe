@@ -235,7 +235,7 @@
     if (!isKeyDown && !isFocused) {
       postCard.blur();
     } else {
-      onFocus?.(postCard);
+      onFocus?.(postCard, !postCard.contains(e.relatedTarget));
       if (likedBySomeone) {
         void getLikeActors();
       }
