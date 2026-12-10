@@ -21,6 +21,51 @@ export const DEFAULT_LEFT_ITEMS: ToolbarLeftItemConfig[] = [
   { id: 'feeds' },
 ];
 
+export const CUSTOMIZABLE_POST_ACTION_IDS = [
+  'thread',
+  'reply',
+  'repost',
+  'quote',
+  'like',
+  'bookmark',
+  'open_post_web',
+] as const;
+
+export type CustomizablePostActionId = (typeof CUSTOMIZABLE_POST_ACTION_IDS)[number];
+
+export const DEFAULT_POST_ACTION_ITEMS: CustomizablePostActionId[] = [
+  'reply',
+  'repost',
+  'like',
+  'bookmark',
+];
+
+function parsePostActionItems(raw: string): CustomizablePostActionId[] | undefined {
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return undefined;
+
+    const seen = new Set<CustomizablePostActionId>();
+    const items: CustomizablePostActionId[] = [];
+
+    for (const entry of parsed) {
+      if (
+        typeof entry === 'string' &&
+        CUSTOMIZABLE_POST_ACTION_IDS.includes(entry as CustomizablePostActionId) &&
+        !seen.has(entry as CustomizablePostActionId)
+      ) {
+        seen.add(entry as CustomizablePostActionId);
+        items.push(entry as CustomizablePostActionId);
+      }
+    }
+
+    // Intentionally allow an empty array so users can hide all customizable actions (keeping only 'more')
+    return items;
+  } catch {
+    return undefined;
+  }
+}
+
 interface SettingConfig {
   storageKey: string;
   parse?: (v: string) => any;
@@ -59,6 +104,7 @@ class SettingsStore {
   toolbarOpacity = $state(0);
   toolbarLeftItems = $state<ToolbarLeftItemConfig[]>([...DEFAULT_LEFT_ITEMS]);
   quickReply = $state(true);
+  postActionItems = $state<CustomizablePostActionId[]>([...DEFAULT_POST_ACTION_ITEMS]);
 
   private cssUpdateTimer: any = null;
 
@@ -167,6 +213,11 @@ class SettingsStore {
     },
     quickReply: {
       storageKey: 'app_quick_reply',
+    },
+    postActionItems: {
+      storageKey: 'app_post_action_items',
+      parse: parsePostActionItems,
+      serialize: (val: CustomizablePostActionId[]) => JSON.stringify(val),
     },
   };
 
@@ -306,6 +357,10 @@ class SettingsStore {
 
   saveToolbarLeftItems() {
     this.persist(this.configMap.toolbarLeftItems.storageKey, this.toolbarLeftItems);
+  }
+
+  savePostActionItems() {
+    this.persist(this.configMap.postActionItems.storageKey, this.postActionItems);
   }
 
   // ==========================================

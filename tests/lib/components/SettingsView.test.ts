@@ -28,6 +28,7 @@ vi.mock('$lib/settingsStore.svelte', () => ({
     setCustomCss: vi.fn(),
   },
   DEFAULT_IMAGE_FILENAME_FORMAT: '{displayName}_{date}_{time}_{index}_{snippet}',
+  DEFAULT_POST_ACTION_ITEMS: ['reply', 'repost', 'like', 'bookmark'],
 }));
 
 // Mock i18n

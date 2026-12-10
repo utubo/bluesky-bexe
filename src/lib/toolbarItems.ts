@@ -33,14 +33,14 @@ export const PINNED_ICON_PRESETS = [
   'icon-mentions',
   'icon-notifications',
   //
-  'icon-likes',
+  'icon-heart',
   'icon-star',
   'icon-bookmarks',
   'icon-user',
   'icon-family',
   //
-  'icon-thread',
   'icon-speech',
+  'icon-list',
   'icon-image',
   'icon-video',
   'icon-news',

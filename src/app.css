@@ -32,7 +32,7 @@
 
   --media-thumb-height: 15rem;
   --media-thumb-height-sm: 10rem;
-  --box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  --box-shadow: 0 4px 12px #0004;
   --dur: 0.2s;
   --dur-slow: 0.4s;
   --trans-bc: background var(--dur), color var(--dur);

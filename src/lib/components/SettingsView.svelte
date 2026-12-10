@@ -1,10 +1,18 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { settingsStore, DEFAULT_IMAGE_FILENAME_FORMAT } from '$lib/settingsStore.svelte';
+  import {
+    settingsStore,
+    type CustomizablePostActionId,
+    DEFAULT_IMAGE_FILENAME_FORMAT,
+    DEFAULT_POST_ACTION_ITEMS,
+  } from '$lib/settingsStore.svelte';
   import { msg } from '$lib/i18n.svelte';
   import { removeStoredAccount } from '$lib/auth';
   import { openConfirmDialog,openIconPickerDialog } from '$lib/customDialogStore.svelte';
   import { feedStore } from '$lib/feedStore.svelte';
+  import { Menu, CheckMenuItem } from '@tauri-apps/api/menu';
+  import { slide } from 'svelte/transition';
+  import { flip } from 'svelte/animate';
   import versionImage from '../../assets/version.png';
 
   export const END_ICON_PRESETS = [
@@ -105,6 +113,146 @@
     if (selectedIcon === null) return;
     settingsStore.set('endIcon', selectedIcon);
   }
+
+  const POST_ACTION_META: Record<
+    CustomizablePostActionId,
+    { iconClass: string; getLabel: () => string }
+  > = {
+    thread: { iconClass: 'icon-thread', getLabel: () => msg.menuOpenThread },
+    reply: { iconClass: 'icon-reply', getLabel: () => msg.menuReply },
+    repost: { iconClass: 'icon-repost', getLabel: () => msg.menuRepost },
+    quote: { iconClass: 'icon-quote', getLabel: () => msg.menuQuote},
+    like: { iconClass: 'icon-like', getLabel: () => msg.menuLike },
+    bookmark: { iconClass: 'icon-bookmark', getLabel: () => msg.menuBookmark },
+    open_post_web: { iconClass: 'icon-web', getLabel: () => msg.menuOpenPostWeb},
+  };
+
+  // Pointer-based drag-and-drop state aligned with Toolbar
+  const ACTION_DRAG_THRESHOLD_PX = 6;
+  let actionDraggingIndex = $state<number | null>(null);
+  let actionDropIndex = $state<number | null>(null);
+  let suppressActionClickOnce = false;
+
+  const postActionList = $derived<CustomizablePostActionId[]>(
+    settingsStore.postActionItems ?? DEFAULT_POST_ACTION_ITEMS
+  );
+
+  function updatePostActionItems(next: CustomizablePostActionId[]) {
+    settingsStore.set('postActionItems', next);
+  }
+
+  function reorderPostActions(fromIndex: number, toIndex: number) {
+    if (
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= postActionList.length ||
+      toIndex >= postActionList.length ||
+      fromIndex === toIndex
+    ) {
+      return;
+    }
+    const updated = [...postActionList];
+    const [moved] = updated.splice(fromIndex, 1);
+    updated.splice(toIndex, 0, moved);
+    updatePostActionItems(updated);
+  }
+
+  function handlePostActionPointerDown(e: PointerEvent, index: number) {
+    if (e.button !== 0) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let isDragging = false;
+    let currentDropIndex: number | null = null;
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - startX;
+      const dy = moveEvent.clientY - startY;
+
+      if (!isDragging && Math.hypot(dx, dy) >= ACTION_DRAG_THRESHOLD_PX) {
+        isDragging = true;
+        actionDraggingIndex = index;
+      }
+      if (!isDragging) return;
+
+      const targetEl = document
+        .elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+        ?.closest<HTMLElement>('[data-post-action-index]');
+
+      if (targetEl) {
+        const idx = Number(targetEl.dataset.postActionIndex);
+        if (!Number.isNaN(idx) && idx !== index) {
+          currentDropIndex = idx;
+          actionDropIndex = idx;
+        }
+      }
+    };
+
+    const onPointerUp = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+
+      if (isDragging) {
+        suppressActionClickOnce = true;
+        setTimeout(() => {
+          suppressActionClickOnce = false;
+        }, 0);
+
+        if (currentDropIndex !== null && currentDropIndex !== index) {
+          reorderPostActions(index, currentDropIndex);
+        }
+      }
+
+      isDragging = false;
+      currentDropIndex = null;
+      actionDraggingIndex = null;
+      actionDropIndex = null;
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  }
+
+  function handlePostActionCaptureClick(e: MouseEvent) {
+    if (suppressActionClickOnce) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressActionClickOnce = false;
+    }
+  }
+
+  function removePostAction(id: CustomizablePostActionId) {
+    updatePostActionItems(postActionList.filter((item) => item !== id));
+  }
+
+  function addPostAction(id: CustomizablePostActionId) {
+    if (postActionList.includes(id)) return;
+    updatePostActionItems([...postActionList, id]);
+  }
+
+  async function showPostActionContextMenu(
+    e: MouseEvent,
+    targetId?: CustomizablePostActionId
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const menuItems = await Promise.all(
+      (Object.keys(POST_ACTION_META) as CustomizablePostActionId[]).map((id) => {
+        const alreadyAdded = postActionList.includes(id);
+        const label = POST_ACTION_META[id].getLabel();
+        return CheckMenuItem.new({
+          id: `toggle_post_action_${id}`,
+          text: label,
+          checked: alreadyAdded,
+          action: alreadyAdded ? () => removePostAction(id) : () => addPostAction(id),
+        });
+      })
+    );
+
+    const menu = await Menu.new({ items: menuItems });
+    await menu.popup();
+  }
 </script>
 
 <div class="settings-container card">
@@ -169,6 +317,64 @@
           />
           <span class="switch-text">{msg.settingAutoHideHeaderOnBlur}</span>
         </label>
+      </div>
+    </div>
+
+    <!-- Add inside a suitable .setting-group in SettingsView.svelte (e.g. Timeline or Appearance) -->
+    <div class="setting-item">
+      <div class="sub-label with-reset-btn">
+        <span>{msg.settingPostActions}</span>
+        <button
+          type="button"
+          class="tool-btn reset-btn"
+          onclick={() => updatePostActionItems([...DEFAULT_POST_ACTION_ITEMS])}
+          title={msg.reset}
+        >
+          <span class="icon-base icon-reset"></span>
+        </button>
+      </div>
+
+      <!-- Preview rendered with the same action bar layout as posts -->
+      <div
+        class="post-action-preview-box"
+        oncontextmenu={(e) => showPostActionContextMenu(e)}
+      >
+        <div
+          class="post-action-items"
+          onclickcapture={handlePostActionCaptureClick}
+        >
+          {#each postActionList as actionId, index (actionId)}
+            {@const meta = POST_ACTION_META[actionId]}
+            <div
+              class="action-item post-action-draggable"
+              animate:flip={{ duration: 200 }}
+              transition:slide={{ axis: 'x', duration: 200 }}
+              class:is-dragging={actionDraggingIndex === index}
+              class:is-drag-over-left={actionDropIndex === index && actionDraggingIndex !== null && index < actionDraggingIndex}
+              class:is-drag-over-right={actionDropIndex === index && actionDraggingIndex !== null && index > actionDraggingIndex}
+              data-post-action-index={index}
+              data-post-action-id={actionId}
+              onpointerdown={(e) => handlePostActionPointerDown(e, index)}
+              oncontextmenu={(e) => showPostActionContextMenu(e, actionId)}
+            >
+              <span
+                class="tool-btn action-item-icon"
+                title={meta.getLabel()}
+              >
+                <span class="icon-base {meta.iconClass} no-active"></span>
+              </span>
+            </div>
+          {/each}
+
+          <!-- Fixed 'more' button at the end -->
+          <span
+            class="tool-btn action-item-icon"
+            title={msg.menuMoreActions}
+            onclick={(e) => showPostActionContextMenu(e)}
+          >
+            <span class="icon-base icon-more no-active"></span>
+          </span>
+        </div>
       </div>
     </div>
 
@@ -781,7 +987,7 @@
   }
 
   .reset-btn:focus, .reset-btn:hover {
-    background: color-mix(in srgb, var(--danger-color) 30%, var(--bg-card)) !important;
+    background: color-mix(in srgb, var(--danger-color) 20%, var(--bg-card)) !important;
     color: var(--danger-color) !important;
   }
 
@@ -919,4 +1125,59 @@
     border: 1px solid var(--border-input);
     background-color: var(--bg-input);
   }
+
+  .post-action-preview-box {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-input);
+    background-color: var(--bg-input);
+  }
+
+  .post-action-items {
+    display: inline-flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--font-md);
+    min-width: 15em;
+    user-select: none;
+    width: 100%;
+  }
+
+  .action-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--sp-xs);
+    border-radius: 9999px;
+    line-height: 1;
+    min-width: 2em;
+  }
+
+  .action-item-icon {
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .post-action-draggable:active {
+    transition: var(--dur);
+    transform: translateY(-2px);
+    box-shadow: 0 3px 3px #0004;
+  }
+
+  .post-action-draggable.is-dragging {
+    opacity: 0.4;
+  }
+
+  .post-action-draggable.is-drag-over-left {
+    border-radius: 0;
+    border-left: 2px solid var(--accent-color);
+    margin-left: -2px;
+  }
+
+  .post-action-draggable.is-drag-over-right {
+    border-radius: 0;
+    border-right: 2px solid var(--accent-color);
+    margin-right: -2px;
+  }
 </style>
+

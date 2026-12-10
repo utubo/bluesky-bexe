@@ -16,6 +16,7 @@ import {
   type FeedItem,
   type MyFeed,
 } from '$lib/bsky';
+import { settingsStore } from '$lib/settingsStore.svelte';
 import { toast } from '$lib/toast.svelte';
 import { feedStore, type Author } from '$lib/feedStore.svelte';
 import { savePostImage } from '$lib/imageSave';
@@ -144,6 +145,24 @@ export function createPostActions(getItem: { item: FeedItem }) {
     });
   }
 
+  async function openPostWeb() {
+    await safely(async () => {
+      const post = getPost();
+      const author = getAuthor();
+      const uri = post?.uri;
+      const parts = uri.split('/');
+      const rkey = parts[parts.length - 1];
+      const actor = author?.handle || author?.did;
+      if (actor && rkey) {
+        await openUrl(`https://bsky.app/profile/${actor}/post/${rkey}`);
+      }
+    });
+  }
+
+  async function quote() {
+    act?.onQuote(item);
+  }
+
   /**
    * Calculates the 1-based index of the clicked image element within its container.
    */
@@ -160,10 +179,11 @@ export function createPostActions(getItem: { item: FeedItem }) {
   /** Displays the context menu for post actions */
   async function showContextMenu(e: MouseEvent) {
     const post = getPost();
-    const author = getAuthor();
     const uri = post?.uri;
+    const author = getAuthor();
     const cid = post?.cid;
     if (!uri || !cid) return;
+    const actionIds = settingsStore.postActionItems;
 
     const menuItems = [];
     const target = e.target as HTMLElement;
@@ -191,6 +211,9 @@ export function createPostActions(getItem: { item: FeedItem }) {
         text: msg.navSearch,
         action: () => { act?.onSearch(text); },
       }));
+    }
+
+    if (menuItems.length) {
       menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
     }
 
@@ -202,7 +225,6 @@ export function createPostActions(getItem: { item: FeedItem }) {
         text: msg.menuAddTagToComposer,
         action: () => { act?.onAddTag(target.textContent); },
       }));
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
     }
 
     // Save image menu item if right-clicked on an image
@@ -217,27 +239,30 @@ export function createPostActions(getItem: { item: FeedItem }) {
           savePostImage({ item, imgSrc, imageIndex });
         },
       }));
+    }
+
+    if (menuItems.length) {
       menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
     }
 
-    // Open thread
+    // Reply
     menuItems.push(await MenuItem.new({
-      id: 'open_thread',
-      text: msg.menuOpenThread,
-      action: () => { act?.onOpenThread(item); },
+      id: 'reply',
+      text: msg.menuReply,
+      action: () => { act?.onReply(item); },
     }));
 
-    if (!isPostMoreBtn) {
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-
+    if (!isPostMoreBtn || !actionIds.includes('like')) {
       // Like
       menuItems.push(await MenuItem.new({
         id: 'like',
         text: isLiked() ? msg.menuUnlike : msg.menuLike,
         action: toggleLike,
       }));
+    }
 
-      // Repost
+    // Repost
+    if (!isPostMoreBtn || !actionIds.includes('repost')) {
       menuItems.push(await MenuItem.new({
         id: 'repost',
         text: isReposted() ? msg.menuUnrepost : msg.menuRepost,
@@ -245,15 +270,16 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
     }
 
-    // Quote
-    menuItems.push(await MenuItem.new({
-      id: 'quote',
-      text: msg.menuQuote,
-      action: () => { act?.onQuote(item); },
-    }));
+    if (!isPostMoreBtn || !actionIds.includes('quote')) {
+      menuItems.push(await MenuItem.new({
+        id: 'quote',
+        text: msg.menuQuote,
+        action: () => { act?.onQuote(item); },
+      }));
+    }
 
     // Bookmark
-    if (!isPostMoreBtn) {
+    if (!isPostMoreBtn || !actionIds.includes('bookmark')) {
       menuItems.push(await MenuItem.new({
         id: 'bookmark',
         text: isBookmarked() ? msg.menuUnbookmark : msg.menuBookmark,
@@ -261,15 +287,26 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
     }
 
-    menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-
-    if (!isPostMoreBtn) {
-      // Reply
+    // Open thread
+    if (!isPostMoreBtn || !actionIds.includes('thread')) {
       menuItems.push(await MenuItem.new({
-        id: 'reply',
-        text: msg.menuReply,
-        action: () => { act?.onReply(item); },
+        id: 'open_thread',
+        text: msg.menuOpenThread,
+        action: () => { act?.onOpenThread(item); },
       }));
+    }
+
+    // Open post in browser
+    if (!isPostMoreBtn || !actionIds.includes('open_post_web')) {
+      menuItems.push(await MenuItem.new({
+        id: 'open_post_web',
+        text: msg.menuOpenPostWeb,
+        action: openPostWeb,
+      }));
+    }
+
+    if (menuItems.length) {
+      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
     }
 
     if (author) {
@@ -279,49 +316,27 @@ export function createPostActions(getItem: { item: FeedItem }) {
         action: () => { act?.onUserReply(post?.author || item.actor); },
       }));
 
-      if (!isPostMoreBtn) {
-        menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-      }
-
       menuItems.push(await MenuItem.new({
         id: 'follow-user',
         text: author?.viewer?.following ? msg.menuUnfollowUser : msg.menuFollowUser,
         action: toggleFollow,
         enabled: author.did !== feedStore.myDid,
       }));
+
+      // Open user profile in browser
+      menuItems.push(await MenuItem.new({
+        id: 'open_user_web',
+        text: msg.menuOpenUserWeb,
+        action: async () => {
+          await safely(async () => {
+            const actor = author?.handle || author?.did;
+            if (actor) {
+              await openUrl(`https://bsky.app/profile/${actor}`);
+            }
+          });
+        },
+      }));
     }
-
-    menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-
-    // Open post in browser
-    menuItems.push(await MenuItem.new({
-      id: 'open_post_web',
-      text: msg.menuOpenPostWeb,
-      action: async () => {
-        await safely(async () => {
-          const parts = uri.split('/');
-          const rkey = parts[parts.length - 1];
-          const actor = author?.handle || author?.did;
-          if (actor && rkey) {
-            await openUrl(`https://bsky.app/profile/${actor}/post/${rkey}`);
-          }
-        });
-      },
-    }));
-
-    // Open user profile in browser
-    menuItems.push(await MenuItem.new({
-      id: 'open_user_web',
-      text: msg.menuOpenUserWeb,
-      action: async () => {
-        await safely(async () => {
-          const actor = author?.handle || author?.did;
-          if (actor) {
-            await openUrl(`https://bsky.app/profile/${actor}`);
-          }
-        });
-      },
-    }));
 
     // Delete post
     if (author.did === feedStore.myDid) {
@@ -343,6 +358,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
 
     // Debug menu
     if (import.meta.env.DEV) {
+      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
       menuItems.push(await MenuItem.new({
         id: 'debug_log',
         text: 'Log JSON',
@@ -366,5 +382,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
     toggleBookmark,
     viewQuotes,
     showContextMenu,
+    openPostWeb,
+    quote,
   };
 }

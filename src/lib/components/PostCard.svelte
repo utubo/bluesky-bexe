@@ -15,23 +15,19 @@
   import { createPostActions, getPostActionsContext } from '$lib/postactions';
   import {
     type FeedItem,
-    type AppBskyActorDefs,
-    getProfile,
     getPostLikes,
-    getPostReposts,
     getDisplayName,
     getProfileWithCache,
   } from '$lib/bsky';
   import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/postMedia';
   import { expandMochotto } from '$lib/tokimeki/mochotto';
   import { setSkipBlurScroll } from '$lib/windowState';
-  import { feedStore, type TabType, type Author } from "$lib/feedStore.svelte";
+  import { type Author } from '$lib/feedStore.svelte';
   import { popupEmbedImages, popupProfile } from '$lib/customTooltipStore.svelte';
-  // Types
-  import type { TargetItem } from '$lib/components/ComposeBox.svelte';
   // Components
   import QuoteCard from './QuoteCard.svelte';
   import QuickReply from './composer/QuickReply.svelte';
+  import PostAction from './PostAction.svelte';
 
   let {
     item,
@@ -52,7 +48,7 @@
     expanded: boolean;
     partial: boolean;
     hasCompactPost: boolean;
-    focusedPostCard: HTMLElement | null,
+    focusedPostCard: HTMLElement | null;
     isHighlighted: boolean;
     myDid: string;
     onSelectUser?: (item: Author) => void;
@@ -61,7 +57,7 @@
     onFocus?: (elem: HTMLElement) => void;
   } = $props();
 
-  const { onReply, onUserReply, onQuote, onViewQuotes, onOpenThread, onSearch } = getPostActionsContext();
+  const { onReply, onOpenThread, onSearch } = getPostActionsContext();
 
   // ==========================================
   // State & Derived Data
@@ -72,9 +68,6 @@
   let isFocused = $derived.by(() => postCard && focusedPostCard === postCard);
   let isInView = $state(false);
   let currentViewerUrl = $state<string | null>(null);
-  let isLiking = $state(false);
-  let isReposting = $state(false);
-  let isBookmarking = $state(false);
 
   const HIGHLIGHT_DELAY_MSEC = 500;
 
@@ -82,7 +75,9 @@
   const rawAuthor = $derived(post?.author);
   const record = $derived(post?.record);
 
-  const repostActor = $derived(item?.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item?.actor : null);
+  const repostActor = $derived(
+    item?.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item?.actor : null
+  );
 
   const author = $derived(
     settingsStore.useOldRepostFormat && repostActor ? repostActor : rawAuthor
@@ -98,29 +93,28 @@
   let quickReplyHasInput = $state(false);
   const quickReplyTarget = $derived({ type: 'reply', item });
 
-  // --- Interaction Counts ---
-  const replyCount = $derived(post?.replyCount ?? 0);
+  // --- Like Indicator State ---
   const likeCount = $derived(post?.likeCount ?? 0);
-  const repostCount = $derived(post?.repostCount ?? 0);
-  const quoteCount = $derived(post?.quoteCount ?? 0);
   let likeActors = $state<string>('');
-  let repostActors = $state<string>('');
-  const likedBySomeone = $derived(likeCount !== 0 && rawAuthor.did === myDid);
+  const likedBySomeone = $derived(likeCount !== 0 && rawAuthor?.did === myDid);
 
   // --- Body Text & Facets ---
   const displayPostText = $derived(
-    typeof record?.text === "string" ? record.text :
-    (typeof post?.value?.text === "string" ? post?.value?.text : "")
+    typeof record?.text === 'string'
+      ? record.text
+      : typeof post?.value?.text === 'string'
+        ? post?.value?.text
+        : ''
   );
   const facets = $derived(record?.facets || post?.value?.facets);
-  let mochottoHtml = $state('')
+  let mochottoHtml = $state('');
   const formattedPostHtml = $derived(mochottoHtml || formatPostHtml(displayPostText, facets));
 
-  // --- Embeds (External Links, Images, Videos, GIFs) ---
+  // --- Embeds (External Links, Images, Videos, Feeds) ---
   const externalEmbed = $derived.by(() => {
     const embed = post?.embed;
-    if (embed?.$type === "app.bsky.embed.external#view") return embed.external;
-    if (embed?.media?.$type === "app.bsky.embed.external#view") return embed.media.external;
+    if (embed?.$type === 'app.bsky.embed.external#view') return embed.external;
+    if (embed?.media?.$type === 'app.bsky.embed.external#view') return embed.media.external;
     return null;
   });
 
@@ -128,15 +122,15 @@
 
   const embedVideo = $derived.by(() => {
     const embed = post?.embed;
-    if (embed?.$type === "app.bsky.embed.video#view") return embed;
-    if (embed?.media?.$type === "app.bsky.embed.video#view") return embed.media;
+    if (embed?.$type === 'app.bsky.embed.video#view') return embed;
+    if (embed?.media?.$type === 'app.bsky.embed.video#view') return embed.media;
     return null;
   });
 
   const embedFeed = $derived.by(() => {
     const embed = post?.embed;
-    if (embed?.record?.$type === "app.bsky.feed.defs#generatorView") return embed.record;
-    if (embed?.record?.$type === "app.bsky.feed.defs#listView") return embed.record;
+    if (embed?.record?.$type === 'app.bsky.feed.defs#generatorView') return embed.record;
+    if (embed?.record?.$type === 'app.bsky.feed.defs#listView') return embed.record;
     return null;
   });
 
@@ -157,7 +151,7 @@
       if (dialog.isOpen) return;
       const viewerWindow = await WebviewWindow.getByLabel('image-viewer');
       if (viewerWindow) return;
-      onFocus(null);
+      onFocus?.(null);
     };
     window.addEventListener('blur', handleWindowBlur);
 
@@ -236,18 +230,18 @@
   // Global Focus Management
   // ==========================================
 
-  function handlePostFocusin(e) {
+  function handlePostFocusin(e: FocusEvent) {
     if (!postCard) return;
     if (!isKeyDown && !isFocused) {
       postCard.blur();
     } else {
       onFocus?.(postCard);
       if (likedBySomeone) {
-        getLikeActors();
+        void getLikeActors();
       }
-      if (!postCard.contains(e.relatedTarget)) {
+      if (!postCard.contains(e.relatedTarget as Node | null)) {
         requestAnimationFrame(() => {
-          quickReply?.focusTextarea();
+          quickReply?.focusTextarea?.();
         });
       }
     }
@@ -261,13 +255,13 @@
     if (dialog.open) return;
     if (debounceFocusout && !e.relatedTarget) return;
     debounceFocusout = true;
-    setTimeout(() => debounceFocusout = false, 0);
+    setTimeout(() => { debounceFocusout = false; }, 0);
     if (!document.hasFocus()) return;
     if (dialog.isOpen) return;
     if (e.relatedTarget && postCard.contains(e.relatedTarget as Node)) {
       return;
     }
-    onFocus(null);
+    onFocus?.(null);
   }
 
   async function handlePostClick(e: MouseEvent) {
@@ -279,11 +273,11 @@
     if (!postCard) return;
     if (isFocused) {
       if (!window.getSelection()?.toString()) {
-        onFocus(null);
+        onFocus?.(null);
         postCard.blur();
       }
     } else {
-      onFocus(postCard);
+      onFocus?.(postCard);
     }
   }
 
@@ -314,11 +308,10 @@
       mochottoHtml = await expandMochotto(aTag.href, post.record, rawAuthor.did);
       if (mochottoHtml) {
         return;
-      } else {
-        await safely(async () => {
-          await openSafeUrl(aTag.href);
-        });
       }
+      await safely(async () => {
+        await openSafeUrl(aTag.href);
+      });
       return true;
     }
 
@@ -337,7 +330,7 @@
     // 3. Tag (.post-tag)
     const tagEl = target.closest('.post-tag');
     if (tagEl) {
-      onSearch(tagEl.textContent);
+      onSearch?.(tagEl.textContent);
       return true;
     }
   }
@@ -358,77 +351,27 @@
     });
   }
 
-  function getAllMediaUrls() {
-    let urls: string[] = [];
-    if (embedImages.length > 0) {
-      urls = embedImages.map((img: EmbedImage) => img.fullsize || img.thumb).filter(Boolean);
-    }
-    return urls;
-  }
-
-  async function handleImageClick(e: MouseEvent, index: number) {
+  async function handleImageClick(e: MouseEvent, idx: number) {
     e.stopPropagation();
     const imageUrls = embedImages.map((img: EmbedImage) => img.fullsize || img.thumb).filter(Boolean);
     if (imageUrls.length === 0) return;
-    currentViewerUrl = await openImageViewer(imageUrls, index, post, currentViewerUrl);
-  }
-
-  async function handleLikeClick(e: MouseEvent) {
-    e.stopPropagation();
-    if (isLiking) return;
-    isLiking = true;
-    try {
-      await actions.toggleLike();
-    } finally {
-      isLiking = false;
-    }
-  }
-
-  async function handleBookmarkClick(e: MouseEvent) {
-    e.stopPropagation();
-    if (isBookmarking) return;
-    isBookmarking = true;
-    try {
-      await actions.toggleBookmark();
-    } finally {
-      isBookmarking = false;
-    }
+    currentViewerUrl = await openImageViewer(imageUrls, idx, post, currentViewerUrl);
   }
 
   function createCountTooltip(actors: Author[], count: number): string {
     if (!actors || !count) return '';
-    const csv = actors.map(actor => getDisplayName(actor)).join(', ');
+    const csv = actors.map((actor) => getDisplayName(actor)).join(', ');
     return csv + (actors.length < count ? '...' : '');
   }
 
   async function getLikeActors() {
-    if (!likeCount) return;
-    if (likeActors) return;
+    if (!likeCount || likeActors || !post?.uri) return;
     try {
       const likes = await getPostLikes(post.uri);
-      likeActors = createCountTooltip(likes?.map((like: FeedItem) => like.actor), likeCount);
-    } catch (e) {
-      console.error(e);
-    }
-  }
-
-  async function handleRepostClick(e: MouseEvent) {
-    e.stopPropagation();
-    if (isReposting) return;
-    isReposting = true;
-    try {
-      await actions.toggleRepost();
-    } finally {
-      isReposting = false;
-    }
-  }
-
-  async function getRepostActors() {
-    if (!repostCount) return;
-    if (repostActors) return;
-    try {
-      const reposts = await getPostReposts(post.uri);
-      repostActors = createCountTooltip(reposts, repostCount);
+      likeActors = createCountTooltip(
+        likes?.map((like: FeedItem) => like.actor),
+        likeCount
+      );
     } catch (e) {
       console.error(e);
     }
@@ -453,7 +396,7 @@
     }
   }
 
-  function handlePostImageBadgeMouseEnter(e) {
+  function handlePostImageBadgeMouseEnter(e: MouseEvent) {
     if (embedImages.length > 0) {
       popupEmbedImages(embedImages, e);
     }
@@ -501,7 +444,7 @@
       {#if author?.avatar}
         <img
           src={author.avatar}
-          alt={author.handle || "avatar"}
+          alt={author.handle || 'avatar'}
           class="avatar"
           title={getDisplayName(author)}
           onclick={() => { onSelectUser?.(author); }}
@@ -510,7 +453,7 @@
         <div class="avatar-placeholder"></div>
       {/if}
       {#if repostActor && !repostPrefix}
-        <div class="repost-indicator"><span class=" icon-base icon-repost"></span></div>
+        <div class="repost-indicator"><span class="icon-base icon-repost"></span></div>
         <img
           title={fmt(msg.repostBy, { actor: getDisplayName(repostActor) })}
           class="repost-indicator icon-base repost-avatar"
@@ -518,7 +461,7 @@
           onclick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            onSelectUser(repostActor);
+            onSelectUser?.(repostActor);
           }}
         />
       {/if}
@@ -632,115 +575,18 @@
               class="external-card external-info-min"
               onclick={() => { actions.onSelectFeed({ type: 'feed', ...embedFeed }); }}
             >
-              <img class="external-icon" src={embedFeed.avatar}/>
+              <img class="external-icon" src={embedFeed.avatar} alt="" />
               <div class="external-title">{embedFeed.displayName}</div>
               <div class="external-description">{embedFeed.description}</div>
             </div>
           {/if}
 
-          <div class="post-actions" tabindex="-1">
-            <div class="post-action-items">
-              <div class="action-item">
-                <span class="tool-btn action-item-icon"
-                  title={msg.menuReply}
-                  onclick={() => { onReply?.(item); }}
-                >
-                  <span class="icon-base icon-reply no-active"></span>
-                </span>
-                {#if replyCount > 0 || item.continuedUp}
-                  <span
-                    class="tool-btn action-item-count"
-                    title={msg.menuOpenThread}
-                    onclick={() => onOpenThread?.(item) }
-                  >{replyCount || '-'}</span>
-                {/if}
-              </div>
-
-              <div class="action-item">
-                <span
-                  class="tool-btn action-item-icon"
-                  onclick={handleRepostClick}
-                  title={msg.menuRepost}
-                >
-                  <span
-                    class="icon-base icon-repost"
-                    class:no-active={!actions.isReposted}
-                    class:coin-spin={isReposting}></span>
-                </span>
-                {#if repostCount > 0}
-                  <span
-                    class="tool-btn action-item-count not-highlight"
-                    onclick={getRepostActors}
-                  >
-                    {repostCount}
-                    {#if !!repostActors}
-                      <span class="tooltip-count">
-                        <span class="icon-base icon-repost"></span>
-                        {repostActors}
-                      </span>
-                    {/if}
-                  </span>
-                {/if}
-                {#if quoteCount > 0}
-                  <span
-                    class="tool-btn action-item-count"
-                    onclick={actions.viewQuotes}
-                    title={msg.menuViewQuotes}
-                  >
-                    ({quoteCount})
-                  </span>
-                {/if}
-              </div>
-
-              <div class="action-item">
-                <span
-                  class="tool-btn action-item-icon"
-                  onclick={handleLikeClick}
-                  title={msg.menuLike}
-                >
-                  <span
-                    class="icon-base icon-like"
-                    class:no-active={!actions.isLiked}
-                    class:coin-spin={isLiking}></span>
-                </span>
-                {#if likeCount > 0}
-                  <span
-                    class="tool-btn action-item-count not-highlight"
-                    onclick={getLikeActors}
-                  >
-                    {likeCount}
-                    {#if !!likeActors}
-                      <span class="tooltip-count">
-                        <span class="icon-base icon-like"></span>
-                        {likeActors}
-                      </span>
-                    {/if}
-                  </span>
-                {/if}
-              </div>
-
-              <div class="action-item">
-                <span
-                  class="tool-btn action-item-icon bookmark-status"
-                  onclick={handleBookmarkClick}
-                  title={msg.menuBookmark}
-                >
-                  <span
-                    class="icon-base icon-bookmark"
-                    class:no-active={!actions.isBookmarked}
-                    class:coin-spin={isBookmarking}></span>
-                </span>
-              </div>
-
-              <span
-                class="tool-btn action-item post-more-btn"
-                onclick={async (e) => { await actions.showContextMenu(e); }}
-                title={msg.menuMoreActions}
-              >
-                <span class="icon-base icon-more no-active post-more-btn"></span>
-              </span>
-            </div>
-          </div>
+          <PostAction
+            {item}
+            {actions}
+            {onReply}
+            {onOpenThread}
+          />
         </div>
       </div>
     </div>
@@ -1126,93 +972,13 @@
     pointer-events: auto;
   }
 
-  .tooltip-count {
-    display: none;
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--rad-lg);
-    box-shadow: var(--box-shadow);
-    padding: 3px 10px;
-    font-size: var(--font-md);
-    color: var(--text-main);
-    white-space: nowrap;
-    z-index: 9999;
-    pointer-events: none;
-    max-width: 250px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .tooltip-count > .icon-base {
-    width: var(--icon-xs);
-    height: var(--icon-xs);
-  }
-
-  .action-item-count:hover .tooltip-count {
-    display: inline-block;
-  }
-
   .fade-in-img {
     opacity: 0;
     animation: fadeIn var(--dur) ease-in-out forwards;
   }
 
   /* ==========================================
-   * 6. Actions & Buttons
-   * ========================================== */
-  .post-actions {
-    display: none;
-  }
-  .post-action-items {
-    display: inline-flex;
-    justify-content: space-between;
-    align-items: center;
-    color: var(--text-muted);
-    font-size: var(--font-md);
-    margin-top: 5px;
-    margin-bottom: 4px;
-    z-index: 2;
-    position: relative;
-    pointer-events: auto;
-    min-width: 15em;
-  }
-
-  .action-item {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--sp-xs);
-    transition: var(--trans-bc);
-    position: relative;
-    z-index: 3;
-    margin: -7px -6px;
-    border-radius: 9999px;
-    line-height: 1;
-    min-width: 2em;
-  }
-
-  .post-more-btn {
-    min-width: 0;
-  }
-
-  .action-item-icon {
-    cursor: pointer;
-    border-radius: 50%;
-  }
-  .action-item-count {
-    cursor: pointer;
-    margin-left: -10px;
-    margin-top: -1px;
-  }
-  .not-highlight {
-    background: transparent !important;
-  }
-
-  /* ==========================================
-   * 7. State Modifiers (Compact, Partial, Expanded, Focus)
+   * 6. State Modifiers (Compact, Partial, Expanded, Focus)
    * ========================================== */
 
   /* Compact (Default when not expanded/partial/focus) */
@@ -1239,10 +1005,6 @@
       display: flex;
       height: 0;
     }
-  }
-
-  .card.post.always-rich:has(.media-items) .post-actions {
-    display: flex;
   }
 
   /* Partial State */
@@ -1306,9 +1068,6 @@
       max-height: 100%;
       white-space: pre-wrap;
     }
-    .post-actions {
-      display: flex;
-    }
   }
 
   /* Focus State Specifics */
@@ -1330,11 +1089,6 @@
       margin-left: -44px;
       width: calc(100% + 44px);
       margin-top: var(--sp-md);
-    }
-
-    .post-actions {
-      display: flex;
-      justify-content: center;
     }
 
     .image-grid {
@@ -1371,4 +1125,3 @@
     display: block;
   }
 </style>
-
