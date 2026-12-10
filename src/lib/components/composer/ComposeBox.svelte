@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { tick, onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { msg, fmt } from '$lib/i18n.svelte';
-  import { safely } from '$lib/errorStore.svelte';
   import { settingsStore } from '$lib/settingsStore.svelte';
-  import { postText, postReply, postQuote, postWithImages } from '$lib/bsky';
+  import { type FeedItem, getDisplayName } from '$lib/bsky';
   import { feedStore } from '$lib/feedStore.svelte';
   import { setSkipBlurScroll } from '$lib/windowState';
-  import { type PostRef, type ReplyInfo, getDisplayName } from '$lib/bsky';
   import { slide, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import {
@@ -76,7 +74,7 @@
   // Content & Length Helpers
   // ==========================================
 
-  /** Helper function to combine post content and tags */
+  /** Combine post content and active tags into a single string */
   function buildFullContent(content: string, currentTags: string[]): string {
     if (!currentTags || currentTags.length === 0) return content;
     return content ? `${content} ${currentTags.join(' ')}` : currentTags.join(' ');

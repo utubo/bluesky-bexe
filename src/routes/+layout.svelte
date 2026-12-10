@@ -6,6 +6,7 @@
   import ToastContainer from '$lib/components/ToastContainer.svelte';
   import CustomDialog from '$lib/components/CustomDialog.svelte';
   import CustomTooltip from '$lib/components/CustomTooltip.svelte';
+  import LoadingOverlay from '$lib/components/LoadingOverlay.svelte';
 
   let { children } = $props();
 
@@ -36,6 +37,7 @@
 <ToastContainer />
 <CustomDialog/>
 <CustomTooltip/>
+<LoadingOverlay/>
 
 <style>
   @import '$lib/tokimeki/mochotto.css';

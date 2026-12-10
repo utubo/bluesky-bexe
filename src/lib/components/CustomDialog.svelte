@@ -178,14 +178,15 @@
               />
 
               {#if customDialogStore.suggestions && customDialogStore.suggestions.length > 0}
-                <!-- Toggle button (▼) on the right side of the input -->
                 <button
                   type="button"
                   class="dropdown-toggle-btn"
                   title="Toggle suggestions"
                   onclick={() => (showDropdown = !showDropdown)}
                 >
-                  ▼
+                  <svg view-box="0 12 0 10">
+                    <path fill="currentColor" d="M0 0h12l-6 10z" />
+                  </svg>
                 </button>
 
                 <!-- Custom suggestions dropdown (Max 5 items visible, scrollable from 6th) -->
@@ -308,6 +309,12 @@
     font-size: 0.75rem;
     cursor: pointer;
     padding: 4px;
+    svg {
+     max-height: 1em;
+     height: 10px;
+     width: 12px;
+     vertical-align: middle;
+    }
   }
 
   .dropdown-toggle-btn:hover {

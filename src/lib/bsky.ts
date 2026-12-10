@@ -164,7 +164,7 @@ export async function getProfile(did: string): Promise<AppBskyActorDefs.ProfileV
 // ==========================================
 
 // Common RichText builder
-async function createRichText(text: string) {
+export async function createRichText(text: string) {
   const rt = new RichText({ text });
   await rt.detectFacets(agent);
   return {
@@ -173,7 +173,7 @@ async function createRichText(text: string) {
   };
 }
 
-function nsfwLabel(nsfw?: boolean) {
+export function nsfwLabel(nsfw?: boolean) {
   if (!nsfw) return undefined;
   return {
     $type: 'com.atproto.label.defs#selfLabels',

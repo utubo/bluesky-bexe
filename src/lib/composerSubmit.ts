@@ -1,4 +1,4 @@
-import { getContext, setContext, tick } from 'svelte';
+import { getContext, setContext } from 'svelte';
 import { safely } from '$lib/errorStore.svelte';
 import { msg } from '$lib/i18n.svelte';
 import {
@@ -11,12 +11,19 @@ import {
 } from '$lib/bsky';
 import { feedStore } from '$lib/feedStore.svelte';
 import { clearAttachedImages, type AttachedImage } from '$lib/imageAttachment';
+import { postGifVideo } from '$lib/media/postGifVideo';
 import { settingsStore } from '$lib/settingsStore.svelte';
+import { loadingOverlay } from '$lib/loadingOverlay.svelte';
 
-const COMPOSE_CONTEXT_KEY = 'compose_context';
+export const COMPOSE_CONTEXT_KEY = 'compose_context';
 
 export interface ComposeContextOptions {
   onPostSuccess?: (result?: any) => Promise<void> | void;
+}
+
+/** Check whether a File represents a GIF animation */
+function isGifFile(file: File): boolean {
+  return file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
 }
 
 /**
@@ -115,6 +122,22 @@ export async function submitComposeContent({
   finalContent = buildFullContent(finalContent, tags);
 
   if (attachedImages.length > 0) {
+    const firstFile = attachedImages[0].file;
+
+    // Route GIF files to video conversion and upload instead of static image embed
+    if (isGifFile(firstFile)) {
+      return await loadingOverlay.wrap(() =>
+        postGifVideo({
+          text: finalContent,
+          gifFile: firstFile,
+          alt: '',
+          replyInfo,
+          quoteTarget,
+          nsfw,
+        })
+      );
+    }
+
     const imagePayloads = attachedImages.map((img) => ({
       blob: img.file,
       alt: '',
@@ -169,3 +192,4 @@ export function createComposeExecutor() {
     onSetPosting(false);
   };
 }
+
