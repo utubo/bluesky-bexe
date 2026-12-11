@@ -376,6 +376,17 @@
           </span>
         </div>
       </div>
+
+      <div class="sub-setting-group">
+        <label class="switch-label">
+          <input
+            type="checkbox"
+            checked={settingsStore.showPostActionCounts}
+            onchange={() => settingsStore.toggle('showPostActionCounts')}
+          />
+          <span>{msg.settingShowPostActionCounts}</span>
+        </label>
+      </div>
     </div>
 
     <!-- Image File Name Format -->
@@ -742,8 +753,8 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--border-color);
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
   }
   .setting-group:last-child {
     border-bottom: none;
@@ -1131,6 +1142,7 @@
     border-radius: 6px;
     border: 1px solid var(--border-input);
     background-color: var(--bg-input);
+    margin: 4px 0;
   }
 
   .post-action-items {
