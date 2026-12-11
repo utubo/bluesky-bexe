@@ -10,9 +10,17 @@
     appendAttachedImages,
     removeAttachedImageAt,
     clearAttachedImages,
-    extractImagesFromClipboard,
   } from '$lib/media/imageAttachment';
+  import {
+    type AttachedVideo,
+    type ClassifiedMediaFiles,
+    createAttachedVideo,
+    clearAttachedVideo,
+    classifyMediaFiles,
+    classifyClipboardMediaFiles,
+  } from '$lib/media/mediaAttachment';
   import ImageAttachmentBar from './ImageAttachmentBar.svelte';
+  import VideoAttachmentBar from './VideoAttachmentBar.svelte';
   import type { ComposeTarget } from './ComposeBox.svelte';
   import { createComposeExecutor, isEnterSubmitKey } from '$lib/composerSubmit';
 
@@ -33,6 +41,7 @@
   let postContent = $state('');
   let isPosting = $state(false);
   let attachedImages = $state<AttachedImage[]>([]);
+  let attachedVideo = $state<AttachedVideo | null>(null);
   let nsfw = $state(false);
 
   let textareaElem = $state<HTMLTextAreaElement | null>(null);
@@ -73,44 +82,67 @@
   onDestroy(() => {
     // Release object URLs when component unmounts
     attachedImages = clearAttachedImages(attachedImages);
+    attachedVideo = clearAttachedVideo(attachedVideo);
   });
 
   // ==========================================
-  // Image Handling (Select, Paste, Remove)
+  // Media Handling (Select, Paste, Remove)
   // ==========================================
 
-  function handleFileSelect(e: Event) {
-    const files = (e.target as HTMLInputElement).files;
-    if (!files) return;
-    attachedImages = appendAttachedImages(attachedImages, files, MAX_IMAGES);
-    (e.target as HTMLInputElement).value = '';
-    handleUpdateHasInput();
+  function notifyHasInput() {
+    requestAnimationFrame(() => {
+      onUpdateHasInput(Boolean(postContent.length || attachedImages.length || attachedVideo));
+    });
   }
 
-  function handlePaste(e: ClipboardEvent) {
-    const imageFiles = extractImagesFromClipboard(e);
-    if (imageFiles.length > 0) {
+  async function applyClassifiedMedia(classified: ClassifiedMediaFiles): Promise<boolean> {
+    if (classified.kind === 'video') {
+      attachedImages = clearAttachedImages(attachedImages);
+      attachedVideo = clearAttachedVideo(attachedVideo);
+      attachedVideo = await createAttachedVideo(classified.videoFile);
+      notifyHasInput();
+      return true;
+    }
+
+    if (classified.kind === 'images') {
+      attachedVideo = clearAttachedVideo(attachedVideo);
+      attachedImages = appendAttachedImages(attachedImages, classified.imageFiles, MAX_IMAGES);
+      notifyHasInput();
+      return true;
+    }
+
+    return false;
+  }
+
+  async function handleFileSelect(e: Event) {
+    const input = e.target as HTMLInputElement;
+    if (!input.files) return;
+    await applyClassifiedMedia(classifyMediaFiles(input.files));
+    input.value = '';
+  }
+
+  async function handlePaste(e: ClipboardEvent) {
+    const classified = classifyClipboardMediaFiles(e);
+    if (classified.kind !== 'none') {
       e.preventDefault();
       e.stopPropagation();
-      attachedImages = appendAttachedImages(attachedImages, imageFiles, MAX_IMAGES);
-      handleUpdateHasInput();
+      await applyClassifiedMedia(classified);
     }
   }
 
   function removeImage(index: number) {
     attachedImages = removeAttachedImageAt(attachedImages, index);
-    handleUpdateHasInput();
+    notifyHasInput();
+  }
+
+  function removeVideo() {
+    attachedVideo = clearAttachedVideo(attachedVideo);
+    notifyHasInput();
   }
 
   // ==========================================
   // Post Submission & Key Events
   // ==========================================
-
-  function handleUpdateHasInput() {
-    requestAnimationFrame(() => {
-      onUpdateHasInput(Boolean(postContent.length || attachedImages.length));
-    });
-  }
 
   async function handlePost() {
     await executeComposePost({
@@ -118,23 +150,25 @@
       tags: [],
       composeTarget,
       attachedImages,
+      attachedVideo,
       nsfw,
-      isEmpty: !postContent.trim() && attachedImages.length === 0,
+      isEmpty: !postContent.trim() && attachedImages.length === 0 && !attachedVideo,
       canSubmit: composeTarget?.type === 'reply',
       onSetPosting: (v) => { isPosting = v; },
       onResetState: async (cleared) => {
-        attachedImages = cleared;
+        attachedImages = cleared.images;
+        attachedVideo = cleared.video;
         postContent = '';
         nsfw = false;
         await tick();
         autoResize();
-        handleUpdateHasInput();
+        notifyHasInput();
       },
     });
   }
 
   function handleKeydown(e: KeyboardEvent) {
-    handleUpdateHasInput();
+    notifyHasInput();
     if (isEnterSubmitKey(e)) {
       handlePost();
       return;
@@ -205,11 +239,11 @@
     ><span class="icon-base icon-image"></span></button>
     <input
       type="file"
-      accept="image/*"
+      accept="image/*,video/mp4,.mp4"
       multiple
       bind:this={fileInputElem}
-      onchange={(e) => {
-        handleFileSelect(e);
+      onchange={async (e) => {
+        await handleFileSelect(e);
         handleCloseDialog();
       }}
       oncancel={handleCloseDialog}
@@ -217,12 +251,19 @@
     />
   </div>
 
-  <!-- Render attached image previews below the input row -->
+  <!-- Render attached image or video previews below the input row -->
   <ImageAttachmentBar
     images={attachedImages}
     bind:nsfw
     stopPropagation={true}
     onRemove={removeImage}
+  />
+
+  <VideoAttachmentBar
+    video={attachedVideo}
+    disabled={isPosting}
+    stopPropagation={true}
+    onRemove={removeVideo}
   />
 
   {#if postLength > 200}

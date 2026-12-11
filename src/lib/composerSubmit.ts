@@ -1,4 +1,4 @@
-import { getContext, setContext } from 'svelte';
+import { getContext, setContext, tick } from 'svelte';
 import { safely } from '$lib/errorStore.svelte';
 import { msg } from '$lib/i18n.svelte';
 import {
@@ -6,14 +6,21 @@ import {
   postReply,
   postQuote,
   postWithImages,
+  type FeedItem,
   type PostRef,
   type ReplyInfo,
 } from '$lib/bsky';
 import { feedStore } from '$lib/feedStore.svelte';
-import { clearAttachedImages, type AttachedImage } from '$lib/media/imageAttachment';
-import { postGifVideo } from '$lib/media/postGifVideo';
 import { settingsStore } from '$lib/settingsStore.svelte';
 import { loadingOverlay } from '$lib/loadingOverlay.svelte';
+import { clearAttachedImages, type AttachedImage } from '$lib/media/imageAttachment';
+import {
+  clearAttachedVideo,
+  isGifFile,
+  isMp4File,
+  type AttachedVideo,
+} from '$lib/media/mediaAttachment';
+import { postGifVideo, postMp4Video } from '$lib/media/postGifVideo';
 
 export const COMPOSE_CONTEXT_KEY = 'compose_context';
 
@@ -21,21 +28,10 @@ export interface ComposeContextOptions {
   onPostSuccess?: (result?: any) => Promise<void> | void;
 }
 
-/** Check whether a File represents a GIF animation */
-function isGifFile(file: File): boolean {
-  return file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
-}
-
-/**
- * Register composer context options in a parent component.
- */
 export function setComposeContext(options: ComposeContextOptions): ComposeContextOptions {
   return setContext<ComposeContextOptions>(COMPOSE_CONTEXT_KEY, options);
 }
 
-/**
- * Read composer context options during component initialization.
- */
 export function getComposeContext(): ComposeContextOptions | undefined {
   return getContext<ComposeContextOptions>(COMPOSE_CONTEXT_KEY);
 }
@@ -53,14 +49,21 @@ export interface SubmitComposeParams {
   composeTarget?: ComposeTarget | null;
   targetAuthor?: any;
   attachedImages?: AttachedImage[];
+  attachedVideo?: AttachedVideo | null;
   nsfw?: boolean;
+}
+
+export interface ClearedAttachments {
+  images: AttachedImage[];
+  video: null;
 }
 
 export interface ExecuteComposePostOptions extends SubmitComposeParams {
   isEmpty: boolean;
   canSubmit?: boolean;
   onSetPosting: (posting: boolean) => void;
-  onResetState: (clearedImages: AttachedImage[]) => void | Promise<void>;
+  onResetState: (cleared: ClearedAttachments) => void | Promise<void>;
+  onAfterTick?: () => void | Promise<void>;
   errorToast?: string;
 }
 
@@ -69,10 +72,6 @@ export function buildFullContent(content: string, tags: string[] = []): string {
   return content ? `${content} ${tags.join(' ')}` : tags.join(' ');
 }
 
-/**
- * Check if the keyboard event is a valid Enter key submission.
- * Stops event propagation and ignores IME composition.
- */
 export function isEnterSubmitKey(e: KeyboardEvent): boolean {
   if (e.nativeEvent?.isComposing) {
     e.stopPropagation();
@@ -82,7 +81,7 @@ export function isEnterSubmitKey(e: KeyboardEvent): boolean {
     return false;
   }
   e.stopPropagation();
-  if (e.ctrlKey || e.metaKey || settingsStore.enterToSend && !e.shiftKey) {
+  if (e.ctrlKey || e.metaKey || (settingsStore.enterToSend && !e.shiftKey)) {
     e.preventDefault();
     return true;
   }
@@ -95,6 +94,7 @@ export async function submitComposeContent({
   composeTarget = null,
   targetAuthor,
   attachedImages = [],
+  attachedVideo = null,
   nsfw = false,
 }: SubmitComposeParams): Promise<PostRef> {
   let finalContent = content;
@@ -121,15 +121,44 @@ export async function submitComposeContent({
 
   finalContent = buildFullContent(finalContent, tags);
 
+  // 1. Direct MP4 attachment (from drag-and-drop / file selection)
+  if (attachedVideo) {
+    return await loadingOverlay.wrap(() =>
+      postMp4Video({
+        text: finalContent,
+        videoFile: attachedVideo.file,
+        width: attachedVideo.width,
+        height: attachedVideo.height,
+        alt: '',
+        replyInfo,
+        quoteTarget,
+        nsfw,
+      })
+    );
+  }
+
+  // 2. Image or GIF attachments
   if (attachedImages.length > 0) {
     const firstFile = attachedImages[0].file;
 
-    // Route GIF files to video conversion and upload instead of static image embed
     if (isGifFile(firstFile)) {
       return await loadingOverlay.wrap(() =>
         postGifVideo({
           text: finalContent,
           gifFile: firstFile,
+          alt: '',
+          replyInfo,
+          quoteTarget,
+          nsfw,
+        })
+      );
+    }
+
+    if (isMp4File(firstFile)) {
+      return await loadingOverlay.wrap(() =>
+        postMp4Video({
+          text: finalContent,
+          videoFile: firstFile,
           alt: '',
           replyInfo,
           quoteTarget,
@@ -144,6 +173,7 @@ export async function submitComposeContent({
     }));
     return await postWithImages(finalContent, imagePayloads, replyInfo, quoteTarget, nsfw);
   }
+
   if (replyInfo) {
     return await postReply(finalContent, replyInfo.parent, replyInfo.root, nsfw);
   }
@@ -153,9 +183,6 @@ export async function submitComposeContent({
   return await postText(finalContent, nsfw);
 }
 
-/**
- * Create a bound post executor that captures compose context during component setup.
- */
 export function createComposeExecutor() {
   const composeCtx = getComposeContext();
 
@@ -165,11 +192,13 @@ export function createComposeExecutor() {
     composeTarget = null,
     targetAuthor,
     attachedImages = [],
+    attachedVideo = null,
     nsfw = false,
     isEmpty,
     canSubmit = true,
     onSetPosting,
     onResetState,
+    onAfterTick,
     errorToast = msg.toastPostFailed,
   }: ExecuteComposePostOptions): Promise<void> {
     if (isEmpty || !canSubmit) return;
@@ -182,14 +211,21 @@ export function createComposeExecutor() {
         composeTarget,
         targetAuthor,
         attachedImages,
+        attachedVideo,
         nsfw,
       });
 
-      const cleared = clearAttachedImages(attachedImages);
-      onResetState(cleared);
+      const clearedImages = clearAttachedImages(attachedImages);
+      const clearedVideo = clearAttachedVideo(attachedVideo);
+      await onResetState({
+        images: clearedImages,
+        video: clearedVideo,
+      });
+
+      await tick();
+      await onAfterTick?.();
       await composeCtx?.onPostSuccess?.(result);
     }, errorToast);
     onSetPosting(false);
   };
 }
-

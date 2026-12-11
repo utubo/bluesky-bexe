@@ -1,21 +1,29 @@
-// postGifVideo.ts (MIT License)
-
 import { agent, createRichText, nsfwLabel, type PostRef, type ReplyInfo } from '../bsky';
 import { convertGifToMp4, type GifToMp4Options } from './gifToMp4';
+import { getVideoDimensions } from './mediaAttachment';
 
 const VIDEO_SERVICE_BASE_URL = 'https://video.bsky.app/xrpc';
 const JOB_POLL_INTERVAL_MS = 1000;
 const UPLOAD_BLOB_LXM = 'com.atproto.repo.uploadBlob';
 const GET_JOB_STATUS_LXM = 'app.bsky.video.getJobStatus';
 
-export interface PostGifVideoOptions {
+export interface PostVideoBaseOptions {
   text: string;
-  gifFile: Blob;
   alt?: string;
   replyInfo?: ReplyInfo;
   quoteTarget?: PostRef;
   nsfw?: boolean;
+}
+
+export interface PostGifVideoOptions extends PostVideoBaseOptions {
+  gifFile: Blob;
   conversionOptions?: GifToMp4Options;
+}
+
+export interface PostMp4VideoOptions extends PostVideoBaseOptions {
+  videoFile: Blob;
+  width?: number;
+  height?: number;
 }
 
 interface ServiceAuthResponse {
@@ -37,6 +45,13 @@ interface VideoUploadResponse {
 
 interface VideoJobStatusResponse {
   jobStatus?: VideoJobStatus;
+}
+
+interface PublishVideoInput extends PostVideoBaseOptions {
+  videoBlob: Blob;
+  fileName: string;
+  width: number;
+  height: number;
 }
 
 /** Resolve the current user's PDS DID (e.g. "did:web:discina.us-west.host.bsky.network") */
@@ -99,7 +114,7 @@ async function waitForVideoBlob(jobId: string): Promise<unknown> {
 }
 
 /** Upload an MP4 Blob to the Bluesky video service and return the processed blob reference */
-async function uploadVideoBlob(videoBlob: Blob, fileName = 'animation.mp4'): Promise<unknown> {
+async function uploadVideoBlob(videoBlob: Blob, fileName = 'video.mp4'): Promise<unknown> {
   const did = agent.session?.did;
   if (!did) {
     throw new Error('No active session DID found.');
@@ -128,7 +143,8 @@ async function uploadVideoBlob(videoBlob: Blob, fileName = 'animation.mp4'): Pro
   }
 
   const uploadJson = (await uploadRes.json()) as VideoUploadResponse;
-  const blob = uploadJson.blob ?? (uploadJson.jobId ? await waitForVideoBlob(uploadJson.jobId) : undefined);
+  const blob =
+    uploadJson.blob ?? (uploadJson.jobId ? await waitForVideoBlob(uploadJson.jobId) : undefined);
 
   if (!blob) {
     throw new Error('Video blob reference was not returned after processing.');
@@ -137,28 +153,27 @@ async function uploadVideoBlob(videoBlob: Blob, fileName = 'animation.mp4'): Pro
   return blob;
 }
 
-/**
- * Converts a GIF into an MP4 video, uploads it, and publishes a post with video embed.
- */
-export async function postGifVideo({
+/** Shared helper that uploads an MP4 blob, waits for processing, and publishes the post */
+async function publishVideoPost({
   text,
-  gifFile,
+  videoBlob,
+  fileName,
+  width,
+  height,
   alt = '',
   replyInfo,
   quoteTarget,
   nsfw = false,
-  conversionOptions,
-}: PostGifVideoOptions): Promise<PostRef> {
-  const converted = await convertGifToMp4(gifFile, conversionOptions);
-  const videoBlob = await uploadVideoBlob(converted.blob, 'gif-animation.mp4');
+}: PublishVideoInput): Promise<PostRef> {
+  const uploadedBlob = await uploadVideoBlob(videoBlob, fileName);
 
   const videoEmbed: Record<string, unknown> = {
     $type: 'app.bsky.embed.video',
-    video: videoBlob,
+    video: uploadedBlob,
     alt,
     aspectRatio: {
-      width: converted.width,
-      height: converted.height,
+      width,
+      height,
     },
   };
 
@@ -194,4 +209,69 @@ export async function postGifVideo({
 
   const res = (await agent.post(postData as Parameters<typeof agent.post>[0])) as unknown as PostRef;
   return { uri: res.uri, cid: res.cid };
+}
+
+/**
+ * Converts a GIF into an MP4 video, uploads it, and publishes a post with video embed.
+ */
+export async function postGifVideo({
+  text,
+  gifFile,
+  alt = '',
+  replyInfo,
+  quoteTarget,
+  nsfw = false,
+  conversionOptions,
+}: PostGifVideoOptions): Promise<PostRef> {
+  const converted = await convertGifToMp4(gifFile, conversionOptions);
+
+  return await publishVideoPost({
+    text,
+    videoBlob: converted.blob,
+    fileName: 'gif-animation.mp4',
+    width: converted.width,
+    height: converted.height,
+    alt,
+    replyInfo,
+    quoteTarget,
+    nsfw,
+  });
+}
+
+/**
+ * Uploads an existing MP4 video file directly and publishes a post with video embed.
+ */
+export async function postMp4Video({
+  text,
+  videoFile,
+  width,
+  height,
+  alt = '',
+  replyInfo,
+  quoteTarget,
+  nsfw = false,
+}: PostMp4VideoOptions): Promise<PostRef> {
+  let resolvedWidth = width;
+  let resolvedHeight = height;
+
+  if (!resolvedWidth || !resolvedHeight) {
+    const dims = await getVideoDimensions(videoFile);
+    resolvedWidth = dims.width;
+    resolvedHeight = dims.height;
+  }
+
+  const fileName =
+    videoFile instanceof File && videoFile.name ? videoFile.name : 'video.mp4';
+
+  return await publishVideoPost({
+    text,
+    videoBlob: videoFile,
+    fileName,
+    width: resolvedWidth,
+    height: resolvedHeight,
+    alt,
+    replyInfo,
+    quoteTarget,
+    nsfw,
+  });
 }
