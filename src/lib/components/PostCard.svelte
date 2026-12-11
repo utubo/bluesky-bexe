@@ -634,7 +634,7 @@
 
   .post-content-area {
     min-width: 0;
-    flex: 1;
+    margin: auto 0;
   }
 
   .card.post.continued {
@@ -1048,7 +1048,6 @@
       width: 36px;
       height: 36px;
       margin-top: var(--sp-xs);
-      position: absolute;
     }
     .thread-line {
       min-height: 24px;
@@ -1064,6 +1063,7 @@
 
   :global(.card.post.expanded),
   :global(.card.post.focus) {
+    min-height: 40px;
     .post-text-paragraph {
       max-height: 100%;
       white-space: pre-wrap;

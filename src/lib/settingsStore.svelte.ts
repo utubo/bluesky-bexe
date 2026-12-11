@@ -105,6 +105,7 @@ class SettingsStore {
   toolbarLeftItems = $state<ToolbarLeftItemConfig[]>([...DEFAULT_LEFT_ITEMS]);
   quickReply = $state(true);
   postActionItems = $state<CustomizablePostActionId[]>([...DEFAULT_POST_ACTION_ITEMS]);
+  showPostActionCounts = $state(true);
 
   private cssUpdateTimer: any = null;
 
@@ -219,6 +220,7 @@ class SettingsStore {
       parse: parsePostActionItems,
       serialize: (val: CustomizablePostActionId[]) => JSON.stringify(val),
     },
+    showPostActionCounts: { storageKey: 'app_show_post_action_counts' },
   };
 
   constructor() {
