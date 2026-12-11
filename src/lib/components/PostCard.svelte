@@ -19,7 +19,7 @@
     getDisplayName,
     getProfileWithCache,
   } from '$lib/bsky';
-  import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/postMedia';
+  import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/embedMedia';
   import { expandMochotto } from '$lib/tokimeki/mochotto';
   import { setSkipBlurScroll } from '$lib/windowState';
   import { type Author } from '$lib/feedStore.svelte';

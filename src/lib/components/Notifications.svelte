@@ -6,7 +6,7 @@
   import { msg, fmt } from '$lib/i18n.svelte';
   import { getDisplayName } from '$lib/bsky';
   import { formatPostHtml } from '$lib/richtext';
-  import { extractEmbedImages, type EmbedImage } from '$lib/postMedia';
+  import { extractEmbedImages, type EmbedImage } from '$lib/embedMedia';
   import { popupEmbedImages } from '$lib/customTooltipStore.svelte';
 
   const DROP_DURATION_MSEC = 400;

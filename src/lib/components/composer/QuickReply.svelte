@@ -11,7 +11,7 @@
     removeAttachedImageAt,
     clearAttachedImages,
     extractImagesFromClipboard,
-  } from '$lib/imageAttachment';
+  } from '$lib/media/imageAttachment';
   import ImageAttachmentBar from './ImageAttachmentBar.svelte';
   import type { ComposeTarget } from './ComposeBox.svelte';
   import { createComposeExecutor, isEnterSubmitKey } from '$lib/composerSubmit';

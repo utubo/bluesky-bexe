@@ -10,7 +10,7 @@ import {
   type ReplyInfo,
 } from '$lib/bsky';
 import { feedStore } from '$lib/feedStore.svelte';
-import { clearAttachedImages, type AttachedImage } from '$lib/imageAttachment';
+import { clearAttachedImages, type AttachedImage } from '$lib/media/imageAttachment';
 import { postGifVideo } from '$lib/media/postGifVideo';
 import { settingsStore } from '$lib/settingsStore.svelte';
 import { loadingOverlay } from '$lib/loadingOverlay.svelte';

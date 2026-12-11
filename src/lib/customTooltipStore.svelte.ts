@@ -1,5 +1,5 @@
 import { getProfileWithCache } from '$lib/bsky';
-import { type EmbedImage } from '$lib/postMedia';
+import { type EmbedImage } from '$lib/embedMedia';
 
 export interface CustomTooltipState {
   images: string[];

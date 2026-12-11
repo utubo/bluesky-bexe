@@ -1,6 +1,6 @@
 <script lang="ts">
   import { msg } from '$lib/i18n.svelte';
-  import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/postMedia';
+  import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/embedMedia';
   import { normalizeFeedItem, type FeedItem } from '$lib/bsky';
 
   let {
