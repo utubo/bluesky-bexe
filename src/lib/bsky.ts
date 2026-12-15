@@ -727,7 +727,7 @@ async function fetchMyPosts() {
 }
 
 // Maximum size of the post cache to prevent excessive memory usage
-const MAX_POST_CACHE_SIZE = 1000;
+const MAX_POST_CACHE_SIZE = 500;
 
 // In-memory cache map for posts
 const postCache = new Map<string, any>();
