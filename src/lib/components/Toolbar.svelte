@@ -430,20 +430,6 @@
 
     await addSep();
 
-    const url = getUrl(item);
-    if (url) {
-      menuItems.push(
-        await MenuItem.new({
-          id: `view_on_web`,
-          text: msg.menuViewOnWeb,
-          action: async () => {
-            setSkipBlurScroll();
-            await openUrl(url);
-          },
-        })
-      );
-    }
-
     const pinnableItem = createPinnedItemFromTemporary(e);
     if (pinnableItem) {
       const alreadyPinned = settingsStore.toolbarLeftItems.some(
@@ -484,6 +470,20 @@
           removeToolbarItem(targetItemId);
         },
       }));
+    }
+
+    const url = getUrl(item);
+    if (url) {
+      menuItems.push(
+        await MenuItem.new({
+          id: `view_on_web`,
+          text: msg.menuViewOnWeb,
+          action: async () => {
+            setSkipBlurScroll();
+            await openUrl(url);
+          },
+        })
+      );
     }
 
     await addSep();
@@ -816,10 +816,6 @@
   .tool-btn .icon-base {
     width: var(--icon-size) !important;
     height: var(--icon-size) !important;
-  }
-
-  .tool-btn .icon-likes {
-    width: calc(var(--icon-size) * 0.92) !important;
   }
 
   .tool-btn:hover:not(.loading), .tool-btn:focus:not(.loading) {

@@ -309,6 +309,7 @@
     border-radius: 9999px;
     line-height: 1;
     flex-shrink: 0;
+    align-items: end;
   }
 
   .post-more-btn {
@@ -365,9 +366,6 @@
   :global(.card.post.expanded) .post-actions,
   :global(.card.post.focus) .post-actions {
     display: flex;
-  }
-
-  :global(.card.post.focus) .post-actions {
     justify-content: center;
   }
 </style>
