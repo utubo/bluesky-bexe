@@ -39,6 +39,7 @@
   let isLiking = $state(false);
   let isReposting = $state(false);
   let isBookmarking = $state(false);
+  let isTranslating = $state(false);
   let likeActors = $state('');
   let repostActors = $state('');
 
@@ -90,6 +91,17 @@
       await actions.toggleBookmark();
     } finally {
       isBookmarking = false;
+    }
+  }
+
+  async function handleTranslateClick(e: MouseEvent) {
+    e.stopPropagation();
+    if (isTranslating) return;
+    isTranslating = true;
+    try {
+      await actions.translate();
+    } finally {
+      isTranslating = false;
     }
   }
 
@@ -252,12 +264,25 @@
               ></span>
             </span>
           </div>
+        {:else if actionId === 'translate'}
+          <div class="action-item">
+            <span
+              class="tool-btn action-item-icon"
+              title={msg.menuTranslate}
+              onclick={handleTranslateClick}
+            >
+            <span
+              class="icon-base icon-translate no-active"
+              class:coin-spin={isTranslating}
+            ></span>
+            </span>
+          </div>
         {:else if actionId === 'open_post_web'}
           <div class="action-item">
             <span
               class="tool-btn action-item-icon"
               title={msg.menuOpenPostWeb}
-              onclick={() => { actions?.openPostWeb?.(item); }}
+              onclick={() => { actions?.openPostWeb?.(); }}
             >
               <span class="icon-base icon-web no-active"></span>
             </span>

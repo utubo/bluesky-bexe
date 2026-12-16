@@ -75,6 +75,7 @@ const dictionaries = {
     toastPostFailed: '投稿に失敗しました。',
     toastPostReflectDelayed: '投稿に成功しました。\n少し遅れて表示されます。',
     toastPostDeleted: 'ポストを削除しました',
+    toastTranslating: '翻訳中...',
 
     notifyLiked: '{actor}さんにいいねされました',
     notifyRepost: '{actor}さんにリポストされました',
@@ -109,6 +110,7 @@ const dictionaries = {
     menuOpenPostWeb: 'ブラウザで表示',
     menuOpenUserWeb: 'ユーザーをブラウザで表示',
     menuOpenThread: 'スレッドを表示',
+    menuTranslate: '翻訳',
     menuFollowUser: 'ユーザーをフォロー',
     menuUnfollowUser: 'フォローを解除',
     menuAddTagToComposer: 'このタグを入力欄に追加',
@@ -244,6 +246,7 @@ const dictionaries = {
     toastPostFailed: 'Failed to post.',
     toastPostReflectDelayed: 'Your post was sent, but it may take a moment to appear.',
     toastPostDeleted: 'Post deleted',
+    toastTranslating: 'Translating...',
 
     notifyLiked: 'Liked by {actor}',
     notifyRepost: 'Reposted by {actor}',
@@ -278,6 +281,7 @@ const dictionaries = {
     menuOpenPostWeb: 'View Post on Web',
     menuOpenUserWeb: 'View User on Web',
     menuOpenThread: 'Open Thread',
+    menuTranslate: 'Translate',
     menuFollowUser: 'Follow User',
     menuUnfollowUser: 'Unfollow User',
     menuAddTagToComposer: 'Add tag to composer',

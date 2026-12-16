@@ -124,6 +124,7 @@
     quote: { iconClass: 'icon-quote', getLabel: () => msg.menuQuote},
     like: { iconClass: 'icon-like', getLabel: () => msg.menuLike },
     bookmark: { iconClass: 'icon-bookmark', getLabel: () => msg.menuBookmark },
+    translate: { iconClass: 'icon-translate', getLabel: () => msg.menuTranslate },
     open_post_web: { iconClass: 'icon-web', getLabel: () => msg.menuOpenPostWeb},
   };
 

@@ -28,6 +28,7 @@ export const CUSTOMIZABLE_POST_ACTION_IDS = [
   'quote',
   'like',
   'bookmark',
+  'translate',
   'open_post_web',
 ] as const;
 

@@ -42,7 +42,11 @@
 </script>
 
 
-<article class="custom-tooltip">
+<article
+  class="custom-tooltip"
+  class:custom-tooltip-has-text={customTooltip.text}
+  tabindex="0"
+>
   {#if customTooltip.images.length !== 0}
     <div class="image-tooltip">
       <img class="image-tooltip-img" src={currentImageSrc} alt="preview"/>
@@ -70,6 +74,10 @@
       {/if}
     </div>
   {/if}
+
+  {#if customTooltip.text}
+    <div class="text-tooltip" tabindex="0">{customTooltip.text}</div>
+  {/if}
 </article>
 
 <style>
@@ -90,8 +98,14 @@
     max-height: max(150px, 90vh);
     animation: fadeIn var(--dur-slow);
   }
+  .custom-tooltip-has-text {
+    max-width: auto;
+    width: 80%;
+    pointer-events: auto;
+  }
 
-  :global(body:has(.custom-tooltip-target:hover) .custom-tooltip) {
+  :global(body:has(.custom-tooltip-target:hover) .custom-tooltip),
+  :global(body.custom-tooltip-keep .custom-tooltip) {
     display: inline-block;
   }
 
@@ -144,5 +158,10 @@
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+  }
+
+  .text-tooltip {
+    padding: var(--sp-lg);
+    font-size: var(--font-md);
   }
 </style>

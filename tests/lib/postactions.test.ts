@@ -52,31 +52,6 @@ vi.mock('@tauri-apps/api/menu', () => ({
   },
 }));
 
-vi.mock('$lib/i18n.svelte', () => ({
-  msg: {
-    toastLike: 'Liked',
-    toastUnlike: 'Unliked',
-    toastRepost: 'Reposted',
-    toastUnrepost: 'Unreposted',
-    toastFollow: 'Followed',
-    toastUnfollow: 'Unfollowed',
-    menuSaveImage: 'Save Image',
-    menuOpenThread: 'Open Thread',
-    menuLike: 'Like',
-    menuUnlike: 'Unlike',
-    menuRepost: 'Repost',
-    menuUnrepost: 'Unrepost',
-    menuQuote: 'Quote',
-    menuReply: 'Reply',
-    menuReplyToUser: 'Reply to User',
-    menuFollowUser: 'Follow User',
-    menuUnfollowUser: 'Unfollow User',
-    menuOpenPostWeb: 'Open Post in Browser',
-    menuOpenUserWeb: 'Open User in Browser',
-  },
-  tFormat: vi.fn((str) => str),
-}));
-
 vi.mock('svelte', async (importOriginal) => {
   const actual = await importOriginal<typeof import('svelte')>();
   return {

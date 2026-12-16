@@ -61,6 +61,18 @@
         },
         {
           "url": "https://*.pds.*/*"
+        },
+        {
+          "url": "https://lingva.ml/*"
+        },
+        {
+          "url": "https://lingva.lunar.icu/*"
+        },
+        {
+          "url": "https://translate.plausibility.cloud/*"
+        },
+        {
+          "url": "https://api.mymemory.translated.net"
         }
       ]
     },
