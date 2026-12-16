@@ -558,6 +558,10 @@ class FeedStore {
         currentPost.likeCount = targetPost.likeCount;
         currentPost.repostCount = targetPost.repostCount;
         currentPost.replyCount = targetPost.replyCount;
+        currentPost.editedAt = targetPost.editedAt;
+        if (targetPost.record?.text && currentPost.record) {
+          currentPost.record.text = targetPost.record.text;
+        }
         if (targetPost.viewer) {
           currentPost.viewer = targetPost.viewer;
         }

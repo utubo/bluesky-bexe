@@ -864,3 +864,19 @@ export function buildBskyWebUrlFromUri(uri: string): string {
 
   return '';
 }
+
+export async function fetchEditHistory(postUri: string) {
+  const params = new URLSearchParams({ uri: postUri });
+  const path = `/xrpc/app.bsky.feed.getPostVersions?${params.toString()}`;
+
+  const res = await agent.xrpc.fetchHandler(path, {
+    method: 'GET',
+  });
+
+  if (!res.ok) {
+    throw new Error(`getPostVersions failed (${res.status}): ${await res.text()}`);
+  }
+
+  return (await res.json()) as GetPostVersionsResponse;
+}
+

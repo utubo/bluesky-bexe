@@ -35,6 +35,8 @@ const dictionaries = {
     delete: '削除',
     remove: '削除',
     repostBy: '{actor}\nさんがリポストしました',
+    edited: '編集済',
+    showOriginal: '編集履歴を見る',
 
     authTitle: 'Bluesky ログイン',
     authHandle: 'ハンドル名',
@@ -206,6 +208,8 @@ const dictionaries = {
     delete: 'Delete',
     remove: 'Remove',
     repostBy: 'Repost by {actor}',
+    edited: 'Edited',
+    showOriginal: 'Show Original',
 
     authTitle: 'Bluesky Login',
     authHandle: 'Handle',

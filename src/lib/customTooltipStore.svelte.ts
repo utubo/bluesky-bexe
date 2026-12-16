@@ -65,10 +65,10 @@ export async function popupProfile(did: string, e?: MouseEvent){
   setTarget(e);
 }
 
-export async function popupText(text: string) {
+export async function popupText(text: string, e?: MouseEvent) {
   customTooltip.images = [];
   customTooltip.profile = null;
   customTooltip.text = text;
-  setTarget(undefined);
+  setTarget(e);
 }
 

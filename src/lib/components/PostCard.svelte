@@ -18,12 +18,13 @@
     getPostLikes,
     getDisplayName,
     getProfileWithCache,
+    fetchEditHistory,
   } from '$lib/bsky';
   import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/embedMedia';
   import { expandMochotto } from '$lib/tokimeki/mochotto';
   import { setSkipBlurScroll } from '$lib/windowState';
   import { type Author } from '$lib/feedStore.svelte';
-  import { popupEmbedImages, popupProfile } from '$lib/customTooltipStore.svelte';
+  import { popupEmbedImages, popupProfile, popupText } from '$lib/customTooltipStore.svelte';
   // Components
   import QuoteCard from './QuoteCard.svelte';
   import QuickReply from './composer/QuickReply.svelte';
@@ -405,6 +406,23 @@
   function quickReplyUpdateHasInput(hasInput: boolean) {
     quickReplyHasInput = hasInput;
   }
+
+  async function handleClickEdited(e: MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!item.post.originalText) {
+      const hist = await fetchEditHistory(item?.post?.uri);
+      const texts = [];
+      for (const v of hist.versions) {
+        const t = $derived(formatDateTime(v.editedAt || v.indexedAt));
+        texts.push(`----\n${t.short}\n${v.record.text}`);
+      }
+      console.log(hist);
+      item.post.originalText = texts.join('\n');
+
+    }
+    popupText(item.post.originalText, e);
+  }
 </script>
 
 <article
@@ -483,6 +501,13 @@
         <time class="post-time" datetime={timestamp} title={formattedTime.full}>
           {formattedTime.short}
         </time>
+        {#if post.editedAt}
+          <span
+            class="edited clickable"
+            title={msg.showOriginal}
+            onclick={handleClickEdited}
+          >{msg.edited}</span>
+        {/if}
         <div class="author-name">
           {getDisplayName(author)}
         </div>
@@ -693,10 +718,15 @@
     color: var(--text-main);
   }
 
-  .post-time {
+  .post-time, .edited {
     color: var(--text-muted);
     font-size: var(--font-sm);
     flex-shrink: 0;
+  }
+
+  .edited {
+    margin-left: .5em;
+    cursor: pointer;
   }
 
   .indicators {

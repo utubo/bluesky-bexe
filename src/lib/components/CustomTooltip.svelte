@@ -100,13 +100,16 @@
   }
   .custom-tooltip-has-text {
     max-width: auto;
+    max-height: 80%;
     width: 80%;
-    pointer-events: auto;
+    overflow-y: auto;
   }
 
   :global(body:has(.custom-tooltip-target:hover) .custom-tooltip),
+  :global(.custom-tooltip:hover),
   :global(body.custom-tooltip-keep .custom-tooltip) {
     display: inline-block;
+    pointer-events: auto;
   }
 
   .image-tooltip-img {
@@ -162,6 +165,7 @@
 
   .text-tooltip {
     padding: var(--sp-lg);
-    font-size: var(--font-md);
+    font-size: var(--font-lg);
+    white-space: pre-wrap;
   }
 </style>
