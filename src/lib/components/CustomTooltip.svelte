@@ -1,11 +1,16 @@
 <script lang="ts">
-  import { fade } from 'svelte/transition';
   import { customTooltip } from '$lib/customTooltipStore.svelte';
   import { getDisplayName } from '$lib/bsky';
+  import { computeTextDiff } from '$lib/textDiff';
 
   const SLIDE_INTERVAL_MS = 1500;
   let activeIndex = $state(0);
   let waitSlideShow = $state(0);
+  let diffParts = $derived(
+    customTooltip.text && customTooltip.compareText
+      ? computeTextDiff(customTooltip.text, customTooltip.compareText)
+      : null
+  );
 
   $effect(() => {
     const imgs = customTooltip.images;
@@ -38,12 +43,19 @@
       ? customTooltip.images[activeIndex] ?? customTooltip.images[0]
       : '',
   );
-
 </script>
 
+{#if customTooltip.asModal}
+  <div
+    class="tooltip-overlay"
+    onclick={() => customTooltip.asModal = false}
+    onkeydown={() => customTooltip.asModal = false}
+  ></div>
+{/if}
 
 <article
   class="custom-tooltip"
+  class:as-modal={customTooltip.asModal}
   tabindex="0"
 >
   {#if customTooltip.title}
@@ -78,7 +90,23 @@
   {/if}
 
   {#if customTooltip.text}
-    <div class="text-tooltip" tabindex="0">{customTooltip.text}</div>
+    <div class="text-tooltip" tabindex="0">
+      {#if diffParts}
+        {#each diffParts as part}
+          {#if part.type === 'removed'}
+            <del class="diff-removed">{part.value}</del>
+          {:else if part.type === 'added'}
+            <mark class="diff-added">{part.value}</mark>
+          {:else if part.type === 'replaced'}
+            <ins class="diff-replaced">{part.value}</ins>
+          {:else}
+            <span>{part.value}</span>
+          {/if}
+        {/each}
+      {:else}
+        {customTooltip.text}
+      {/if}
+    </div>
   {/if}
 </article>
 
@@ -101,6 +129,12 @@
     max-height: calc(100vh - 32px);
     animation: fadeIn var(--dur-slow);
   }
+  .custom-tooltip:has(.image-tooltip) {
+    max-width: calc(100vw - 60px);
+    max-height: calc(100vh - 60px);
+    width: 80vw;
+    overflow-y: auto;
+  }
   .custom-tooltip:has(.text-tooltip) {
     width: 80vw;
     overflow-y: auto;
@@ -109,22 +143,31 @@
     width: 200px;
   }
 
-  :global(body:has(.custom-tooltip-target:hover) .custom-tooltip),
-  :global(.custom-tooltip:hover),
-  :global(body.custom-tooltip-keep .custom-tooltip) {
+  :global(body:has(.custom-tooltip-target:hover) .custom-tooltip) {
+    display: flex;
+  }
+
+  .as-modal {
     display: flex;
     pointer-events: auto;
+  }
+
+  .tooltip-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: transparent;
+    z-index: 1000;
   }
 
   .custom-tooltip-title {
     font-size: var(--font-sm);
     padding: var(--sp-xs) var(--sp-lg);
-    background: var(--bg-app)
+    background: var(--bg-app);
   }
 
   .image-tooltip-img {
-    max-width: calc(100vw - 32px);
-    max-height: calc(100vh - 32px - var(--sp-xs) * 2);
+    max-width: calc(100vw - 60px);
+    max-height: calc(100vh - 60px - var(--sp-xs) * 2);
     vertical-align: bottom;
   }
 
@@ -178,5 +221,16 @@
     padding: var(--sp-lg);
     font-size: var(--font-lg);
     white-space: pre-wrap;
+  }
+
+  .diff-removed {
+    opacity: 0.4;
+    text-decoration: line-through;
+  }
+
+  .diff-added, .diff-replaced {
+    color: var(--accent-color);
+    text-decoration: none;
+    background: color-mix(in srgb, var(--accent-color) 12%, transparent);
   }
 </style>

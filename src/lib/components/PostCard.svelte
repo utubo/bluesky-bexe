@@ -24,7 +24,7 @@
   import { expandMochotto } from '$lib/tokimeki/mochotto';
   import { setSkipBlurScroll } from '$lib/windowState';
   import { type Author } from '$lib/feedStore.svelte';
-  import { popupEmbedImages, popupProfile, popupText } from '$lib/customTooltipStore.svelte';
+  import { popupEmbedImages, popupProfile, popupText, popupDiff } from '$lib/customTooltipStore.svelte';
   // Components
   import QuoteCard from './QuoteCard.svelte';
   import QuickReply from './composer/QuickReply.svelte';
@@ -415,7 +415,7 @@
       const texts = [];
       item.post.originalText = hist.versions.at(-1)?.record.text;
     }
-    popupText(msg.original, item.post.originalText, e);
+    popupDiff(msg.original, item.post.record.text, item.post.originalText);
   }
 </script>
 

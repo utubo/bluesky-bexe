@@ -4,14 +4,19 @@ import { type EmbedImage } from '$lib/embedMedia';
 export interface CustomTooltipState {
   images: string[];
   profile: AppBskyActorDefs.ProfileViewDetailed | null;
-  text: string;
   title: string;
+  text: string;
+  compareText: string;
+  asModal: boolean;
 }
 
 export const customTooltip = $state<CustomTooltipState>({
   images: [],
   profile: null,
+  title: '',
   text: '',
+  compareText: '',
+  asModal: false,
 });
 
 const TAGET_CLASS = 'custom-tooltip-target';
@@ -28,28 +33,16 @@ function setTarget(e?: MouseEvent) {
   const nextTarget = e?.target as HTMLElement;
   nextTarget?.classList?.add(TAGET_CLASS);
   customTooltipTarget = nextTarget;;
-  if (nextTarget) {
-    document.body.classList.remove('custom-tooltip-keep');
-  } else {
-    document.body.classList.add('custom-tooltip-keep');
-    const focusin = (e: Event) => {
-      if (!(e.target as HTMLElement)?.closest('.custom-tooltip')) {
-        document.body.classList.remove('custom-tooltip-keep');
-        document.removeEventListener('focusin', focusin);
-        document.removeEventListener('click', focusin);
-      }
-    }
-    document.addEventListener('focusin', focusin);
-    document.addEventListener('click', focusin);
-  }
+  customTooltip.asModal = !nextTarget;
 }
 
 export function popupImages(urls: string[], e?: MouseEvent) {
   nextRequestId();
   customTooltip.images = [...urls];
   customTooltip.profile = null;
-  customTooltip.text = '';
   customTooltip.title = '';
+  customTooltip.text = '';
+  customTooltip.compareText = '';
   setTarget(e);
 }
 
@@ -63,16 +56,27 @@ export async function popupProfile(did: string, e?: MouseEvent){
   if (reqId !== tooltipRequestSeq) return;
   customTooltip.images = [];
   customTooltip.profile = profile;
-  customTooltip.text = '';
   customTooltip.title = '';
+  customTooltip.text = '';
+  customTooltip.compareText = '';
   setTarget(e);
 }
 
 export async function popupText(title: string, text: string, e?: MouseEvent) {
   customTooltip.images = [];
   customTooltip.profile = null;
-  customTooltip.text = text;
   customTooltip.title = title;
+  customTooltip.text = text;
+  customTooltip.compareText = '';
+  setTarget(e);
+}
+
+export async function popupDiff(title: string, text: string, original: string, e?: MouseEvent) {
+  customTooltip.images = [];
+  customTooltip.profile = null;
+  customTooltip.title = title;
+  customTooltip.text = text;
+  customTooltip.compareText = original;
   setTarget(e);
 }
 
