@@ -140,7 +140,7 @@
           >
             <span
               class="tool-btn action-item-icon"
-              title={msg.menuReply}
+              title={msg.menuOpenThread}
             >
               <span class="icon-base icon-thread no-active"></span>
             </span>
@@ -207,7 +207,7 @@
             <span
               class="tool-btn action-item-icon"
               onclick={actions.quote}
-              title={msg.menuRepost}
+              title={msg.menuQuote}
             >
               <span
                 class="icon-base icon-quote"

@@ -460,8 +460,10 @@
 
   .left-side {
     flex: 1;
+    min-width: 0;
   }
   textarea {
+    width: 100%;
     resize: none;
     overflow-y: hidden;
     box-sizing: border-box;
