@@ -25,6 +25,7 @@
   } from '$lib/media/mediaAttachment';
   import ImageAttachmentBar from './ImageAttachmentBar.svelte';
   import VideoAttachmentBar from './VideoAttachmentBar.svelte';
+  import ComposeFooter from './ComposeFooter.svelte';
   import { createComposeExecutor, isEnterSubmitKey } from '$lib/composerSubmit';
 
   const executeComposePost = createComposeExecutor();
@@ -347,14 +348,7 @@
         rows="1"
         disabled={isPosting}
       ></textarea>
-
-      {#if postLength > 200}
-        <div class="post-length-footer">
-          <div class="post-length" class:exceeded={postLength > 300}>
-            {postLength}/300
-          </div>
-        </div>
-      {/if}
+      <ComposeFooter content={postContent} {postLength} />
     </div>
     <button
       type="button"
@@ -486,23 +480,6 @@
   textarea::placeholder {
     color: var(--text-muted);
     opacity: 0.7;
-  }
-
-  .post-length-footer {
-    display: flex;
-    justify-content: flex-end;
-    padding: 0 4px;
-  }
-
-  .post-length {
-    font-size: 11px;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .post-length.exceeded {
-    color: var(--danger-color);
-    font-weight: 600;
   }
 
   .tool-btn {

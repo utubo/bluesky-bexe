@@ -44,9 +44,11 @@
 
 <article
   class="custom-tooltip"
-  class:custom-tooltip-has-text={customTooltip.text}
   tabindex="0"
 >
+  {#if customTooltip.title}
+    <div class="custom-tooltip-title">{customTooltip.title}</div>
+  {/if}
   {#if customTooltip.images.length !== 0}
     <div class="image-tooltip">
       <img class="image-tooltip-img" src={currentImageSrc} alt="preview"/>
@@ -83,6 +85,7 @@
 <style>
   .custom-tooltip {
     display: none;
+    flex-direction: column;
     position: fixed;
     background: var(--bg-card);
     border: 3px double var(--border-color);
@@ -94,27 +97,34 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    max-width: max(200px, calc(90vw - 90px));
-    max-height: max(150px, 90vh);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px);
     animation: fadeIn var(--dur-slow);
   }
-  .custom-tooltip-has-text {
-    max-width: auto;
-    max-height: 80%;
-    width: 80%;
+  .custom-tooltip:has(.text-tooltip) {
+    width: 80vw;
     overflow-y: auto;
+  }
+  .custom-tooltip:has(.mention-tooltip) {
+    width: 200px;
   }
 
   :global(body:has(.custom-tooltip-target:hover) .custom-tooltip),
   :global(.custom-tooltip:hover),
   :global(body.custom-tooltip-keep .custom-tooltip) {
-    display: inline-block;
+    display: flex;
     pointer-events: auto;
   }
 
+  .custom-tooltip-title {
+    font-size: var(--font-sm);
+    padding: var(--sp-xs) var(--sp-lg);
+    background: var(--bg-app)
+  }
+
   .image-tooltip-img {
-    max-width: max(200px, calc(90vw - 90px));
-    max-height: calc(max(150px, 90vh) - 1em - var(--sp-xs) * 2);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 32px - var(--sp-xs) * 2);
     vertical-align: bottom;
   }
 
@@ -161,6 +171,7 @@
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    white-space: pre-wrap;
   }
 
   .text-tooltip {

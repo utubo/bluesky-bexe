@@ -5,6 +5,7 @@ export interface CustomTooltipState {
   images: string[];
   profile: AppBskyActorDefs.ProfileViewDetailed | null;
   text: string;
+  title: string;
 }
 
 export const customTooltip = $state<CustomTooltipState>({
@@ -48,6 +49,7 @@ export function popupImages(urls: string[], e?: MouseEvent) {
   customTooltip.images = [...urls];
   customTooltip.profile = null;
   customTooltip.text = '';
+  customTooltip.title = '';
   setTarget(e);
 }
 
@@ -62,13 +64,15 @@ export async function popupProfile(did: string, e?: MouseEvent){
   customTooltip.images = [];
   customTooltip.profile = profile;
   customTooltip.text = '';
+  customTooltip.title = '';
   setTarget(e);
 }
 
-export async function popupText(text: string, e?: MouseEvent) {
+export async function popupText(title: string, text: string, e?: MouseEvent) {
   customTooltip.images = [];
   customTooltip.profile = null;
   customTooltip.text = text;
+  customTooltip.title = title;
   setTarget(e);
 }
 

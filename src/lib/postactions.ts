@@ -171,7 +171,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       const text = post.record?.text || post.value?.text;
       if (text) {
         const result = await translateExecute(text, i18n.locale);
-        popupText(result);
+        popupText(msg.menuTranslate, result);
       }
     });
   }

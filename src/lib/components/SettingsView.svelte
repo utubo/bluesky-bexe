@@ -429,6 +429,56 @@
     </div>
   </div>
 
+  <!-- Mask -->
+  <div class="setting-group">
+    <span class="setting-title">{msg.settingMask}</span>
+
+    <div class="setting-item mask-tags-row">
+      <div class="mask-tag-field">
+        <label class="sub-label" for="mask-start-input">{msg.settingMaskStart}</label>
+        <input
+          id="mask-start-input"
+          type="text"
+          class="setting-text-input"
+          value={settingsStore.maskStart}
+          oninput={(e) => settingsStore.set('maskStart', e.currentTarget.value)}
+        />
+      </div>
+      <div class="mask-tag-field">
+        <label class="sub-label" for="mask-end-input">{msg.settingMaskEnd}</label>
+        <input
+          id="mask-end-input"
+          type="text"
+          class="setting-text-input"
+          value={settingsStore.maskEnd}
+          oninput={(e) => settingsStore.set('maskEnd', e.currentTarget.value)}
+        />
+      </div>
+    </div>
+
+    <div class="setting-item">
+      <label class="sub-label" for="mask-char-input">{msg.settingMaskChar}</label>
+      <input
+        id="mask-char-input"
+        type="text"
+        class="setting-text-input"
+        value={settingsStore.maskChar}
+        oninput={(e) => settingsStore.set('maskChar', e.currentTarget.value)}
+      />
+    </div>
+
+    <label class="switch-label">
+      <input
+        type="checkbox"
+        checked={settingsStore.maskConfirm}
+        onchange={() => settingsStore.toggle('maskConfirm')}
+      />
+      <span class="switch-text">{msg.settingMaskConfirm}</span>
+    </label>
+
+    <p class="setting-note">{msg.settingMaskNote}</p>
+  </div>
+
   <!-- Global Shortcut Settings -->
   <div class="setting-group">
     <span class="setting-title">{msg.settingShortcut}</span>
@@ -1191,6 +1241,23 @@
     border-radius: 0;
     border-right: 2px solid var(--accent-color);
     margin-right: -2px;
+  }
+
+  .mask-tags-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .mask-tag-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .setting-note {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    line-height: 1.4;
   }
 </style>
 

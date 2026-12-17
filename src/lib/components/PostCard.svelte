@@ -413,15 +413,9 @@
     if (!item.post.originalText) {
       const hist = await fetchEditHistory(item?.post?.uri);
       const texts = [];
-      for (const v of hist.versions) {
-        const t = $derived(formatDateTime(v.editedAt || v.indexedAt));
-        texts.push(`----\n${t.short}\n${v.record.text}`);
-      }
-      console.log(hist);
-      item.post.originalText = texts.join('\n');
-
+      item.post.originalText = hist.versions.at(-1)?.record.text;
     }
-    popupText(item.post.originalText, e);
+    popupText(msg.original, item.post.originalText, e);
   }
 </script>
 

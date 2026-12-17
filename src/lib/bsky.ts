@@ -239,6 +239,33 @@ export async function postQuote(
   });
 }
 
+export async function editPost( postUri: string, newText: string) {
+  const [, , repo, collection, rkey] = postUri.split('/');
+
+  const { data: current } = await agent.com.atproto.repo.getRecord({
+    repo,
+    collection,
+    rkey,
+  });
+
+  const rt = new RichText({ text: newText });
+  await rt.detectFacets(agent);
+
+  const updatedRecord = {
+    ...(current.value as Record<string, unknown>),
+    text: rt.text,
+    facets: rt.facets,
+  };
+
+  return await agent.com.atproto.repo.putRecord({
+    repo,
+    collection,
+    rkey,
+    record: updatedRecord,
+    swapRecord: current.cid,
+  });
+}
+
 /** Uploads images and sends a post */
 export async function postWithImages(
   text: string,
