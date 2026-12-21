@@ -1,4 +1,4 @@
-import { getContext, setContext } from 'svelte';
+import { getContext, setContext, tick } from 'svelte';
 import { safely } from '$lib/errorStore.svelte';
 import { msg } from '$lib/i18n.svelte';
 import {
@@ -6,14 +6,23 @@ import {
   postReply,
   postQuote,
   postWithImages,
+  editPost,
+  type FeedItem,
   type PostRef,
   type ReplyInfo,
 } from '$lib/bsky';
 import { feedStore } from '$lib/feedStore.svelte';
-import { clearAttachedImages, type AttachedImage } from '$lib/imageAttachment';
-import { postGifVideo } from '$lib/media/postGifVideo';
 import { settingsStore } from '$lib/settingsStore.svelte';
 import { loadingOverlay } from '$lib/loadingOverlay.svelte';
+import { clearAttachedImages, type AttachedImage } from '$lib/media/imageAttachment';
+import {
+  clearAttachedVideo,
+  isGifFile,
+  isMp4File,
+  type AttachedVideo,
+} from '$lib/media/mediaAttachment';
+import { postGifVideo, postMp4Video } from '$lib/media/postGifVideo';
+import { openConfirmDialog } from '$lib/customDialogStore.svelte';
 
 export const COMPOSE_CONTEXT_KEY = 'compose_context';
 
@@ -21,21 +30,10 @@ export interface ComposeContextOptions {
   onPostSuccess?: (result?: any) => Promise<void> | void;
 }
 
-/** Check whether a File represents a GIF animation */
-function isGifFile(file: File): boolean {
-  return file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
-}
-
-/**
- * Register composer context options in a parent component.
- */
 export function setComposeContext(options: ComposeContextOptions): ComposeContextOptions {
   return setContext<ComposeContextOptions>(COMPOSE_CONTEXT_KEY, options);
 }
 
-/**
- * Read composer context options during component initialization.
- */
 export function getComposeContext(): ComposeContextOptions | undefined {
   return getContext<ComposeContextOptions>(COMPOSE_CONTEXT_KEY);
 }
@@ -53,14 +51,21 @@ export interface SubmitComposeParams {
   composeTarget?: ComposeTarget | null;
   targetAuthor?: any;
   attachedImages?: AttachedImage[];
+  attachedVideo?: AttachedVideo | null;
   nsfw?: boolean;
+}
+
+export interface ClearedAttachments {
+  images: AttachedImage[];
+  video: null;
 }
 
 export interface ExecuteComposePostOptions extends SubmitComposeParams {
   isEmpty: boolean;
   canSubmit?: boolean;
   onSetPosting: (posting: boolean) => void;
-  onResetState: (clearedImages: AttachedImage[]) => void | Promise<void>;
+  onResetState: (cleared: ClearedAttachments) => void | Promise<void>;
+  onAfterTick?: () => void | Promise<void>;
   errorToast?: string;
 }
 
@@ -69,10 +74,6 @@ export function buildFullContent(content: string, tags: string[] = []): string {
   return content ? `${content} ${tags.join(' ')}` : tags.join(' ');
 }
 
-/**
- * Check if the keyboard event is a valid Enter key submission.
- * Stops event propagation and ignores IME composition.
- */
 export function isEnterSubmitKey(e: KeyboardEvent): boolean {
   if (e.nativeEvent?.isComposing) {
     e.stopPropagation();
@@ -82,21 +83,22 @@ export function isEnterSubmitKey(e: KeyboardEvent): boolean {
     return false;
   }
   e.stopPropagation();
-  if (e.ctrlKey || e.metaKey || settingsStore.enterToSend && !e.shiftKey) {
+  if (e.ctrlKey || e.metaKey || (settingsStore.enterToSend && !e.shiftKey)) {
     e.preventDefault();
     return true;
   }
   return false;
 }
 
-export async function submitComposeContent({
+async function submitComposeContent({
   content,
   tags = [],
   composeTarget = null,
   targetAuthor,
   attachedImages = [],
+  attachedVideo = null,
   nsfw = false,
-}: SubmitComposeParams): Promise<PostRef> {
+}: SubmitComposeParams): Promise<PostRef|undefined> {
   let finalContent = content;
   let replyInfo: ReplyInfo | undefined = undefined;
   let quoteTarget: PostRef | undefined = undefined;
@@ -119,17 +121,36 @@ export async function submitComposeContent({
     feedStore.invalidateCache('mentions');
   }
 
+  const masked = maskEnclosedText(finalContent);
+  let shouldMaskAfterPost = false;
+  if (finalContent !== masked) {
+    const cnf = (await openConfirmDialog(masked, {
+      title: msg.dlgMaskConfirmTitle,
+      buttons: [
+        { label: msg.dlgMaskConfirmRaw, id: 'raw' },
+        { label: msg.dlgMaskConfirmOk, id: 'masked', type: 'submit', focused: true },
+      ],
+    }));
+    if (!cnf) {
+      return;
+    }
+    if (cnf === 'masked') {
+      shouldMaskAfterPost = true;
+      finalContent = stripEnclosedTags(finalContent);
+    }
+  }
+
   finalContent = buildFullContent(finalContent, tags);
 
-  if (attachedImages.length > 0) {
-    const firstFile = attachedImages[0].file;
-
-    // Route GIF files to video conversion and upload instead of static image embed
-    if (isGifFile(firstFile)) {
+  const res = await (async () => {
+    // 1. Direct MP4 attachment (from drag-and-drop / file selection)
+    if (attachedVideo) {
       return await loadingOverlay.wrap(() =>
-        postGifVideo({
+        postMp4Video({
           text: finalContent,
-          gifFile: firstFile,
+          videoFile: attachedVideo.file,
+          width: attachedVideo.width,
+          height: attachedVideo.height,
           alt: '',
           replyInfo,
           quoteTarget,
@@ -138,24 +159,61 @@ export async function submitComposeContent({
       );
     }
 
-    const imagePayloads = attachedImages.map((img) => ({
-      blob: img.file,
-      alt: '',
-    }));
-    return await postWithImages(finalContent, imagePayloads, replyInfo, quoteTarget, nsfw);
+    // 2. Image or GIF attachments
+    if (attachedImages.length > 0) {
+      const firstFile = attachedImages[0].file;
+
+      if (isGifFile(firstFile)) {
+        return await loadingOverlay.wrap(() =>
+          postGifVideo({
+            text: finalContent,
+            gifFile: firstFile,
+            alt: '',
+            replyInfo,
+            quoteTarget,
+            nsfw,
+          })
+        );
+      }
+
+      if (isMp4File(firstFile)) {
+        return await loadingOverlay.wrap(() =>
+          postMp4Video({
+            text: finalContent,
+            videoFile: firstFile,
+            alt: '',
+            replyInfo,
+            quoteTarget,
+            nsfw,
+          })
+        );
+      }
+
+      const imagePayloads = attachedImages.map((img) => ({
+        blob: img.file,
+        alt: '',
+      }));
+      return await postWithImages(finalContent, imagePayloads, replyInfo, quoteTarget, nsfw);
+    }
+
+    if (replyInfo) {
+      return await postReply(finalContent, replyInfo.parent, replyInfo.root, nsfw);
+    }
+    if (quoteTarget) {
+      return await postQuote(finalContent, quoteTarget, nsfw);
+    }
+    return await postText(finalContent, nsfw);
+  })();
+  if (shouldMaskAfterPost) {
+    try {
+      await editPost(res.uri, masked);
+    } catch (err) {
+      throw 'Failed to apply spoiler mask via editPost:';
+    }
   }
-  if (replyInfo) {
-    return await postReply(finalContent, replyInfo.parent, replyInfo.root, nsfw);
-  }
-  if (quoteTarget) {
-    return await postQuote(finalContent, quoteTarget, nsfw);
-  }
-  return await postText(finalContent, nsfw);
+  return res;
 }
 
-/**
- * Create a bound post executor that captures compose context during component setup.
- */
 export function createComposeExecutor() {
   const composeCtx = getComposeContext();
 
@@ -165,11 +223,13 @@ export function createComposeExecutor() {
     composeTarget = null,
     targetAuthor,
     attachedImages = [],
+    attachedVideo = null,
     nsfw = false,
     isEmpty,
     canSubmit = true,
     onSetPosting,
     onResetState,
+    onAfterTick,
     errorToast = msg.toastPostFailed,
   }: ExecuteComposePostOptions): Promise<void> {
     if (isEmpty || !canSubmit) return;
@@ -182,14 +242,117 @@ export function createComposeExecutor() {
         composeTarget,
         targetAuthor,
         attachedImages,
+        attachedVideo,
         nsfw,
       });
+      if (!result) {
+        // Canceled.
+        return;
+      }
 
-      const cleared = clearAttachedImages(attachedImages);
-      onResetState(cleared);
+      const clearedImages = clearAttachedImages(attachedImages);
+      const clearedVideo = clearAttachedVideo(attachedVideo);
+      await onResetState({
+        images: clearedImages,
+        video: clearedVideo,
+      });
+
+      await tick();
+      await onAfterTick?.();
       await composeCtx?.onPostSuccess?.(result);
     }, errorToast);
     onSetPosting(false);
   };
 }
 
+/**
+ * Replaces text enclosed between startTag and endTag with repeated maskChar characters.
+ * Unclosed start tags are left as-is.
+ */
+export function maskEnclosedText(text: string): string {
+  const startTag = settingsStore.maskStart;
+  const endTag = settingsStore.maskEnd;
+  const maskChar = settingsStore.maskChar;
+
+  if (!text || !startTag || !endTag || !maskChar) {
+    return text;
+  }
+
+  let result = '';
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    const startIndex = text.indexOf(startTag, cursor);
+    if (startIndex === -1) {
+      result += text.slice(cursor);
+      break;
+    }
+
+    const contentStart = startIndex + startTag.length;
+    const endIndex = text.indexOf(endTag, contentStart);
+
+    // Leave unclosed tags untouched so incomplete typing does not swallow the rest of the post.
+    if (endIndex === -1) {
+      result += text.slice(cursor);
+      break;
+    }
+
+    result += text.slice(cursor, startIndex);
+
+    const target = text.slice(contentStart, endIndex);
+    const charCount = Array.from(target).length;
+    result += maskChar.repeat(charCount);
+
+    cursor = endIndex + endTag.length;
+  }
+
+  return result;
+}
+
+export interface StripEnclosedTagsOptions {
+  startTag?: string;
+  endTag?: string;
+}
+
+/**
+ * Removes startTag and endTag delimiters around enclosed text while keeping the inner text.
+ * Unclosed start tags are left as-is.
+ */
+export function stripEnclosedTags(
+  text: string,
+  options: StripEnclosedTagsOptions = {}
+): string {
+  const startTag = options.startTag ?? settingsStore.maskStart;
+  const endTag = options.endTag ?? settingsStore.maskEnd;
+
+  if (!text || !startTag || !endTag) {
+    return text;
+  }
+
+  let result = '';
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    const startIndex = text.indexOf(startTag, cursor);
+    if (startIndex === -1) {
+      result += text.slice(cursor);
+      break;
+    }
+
+    const contentStart = startIndex + startTag.length;
+    const endIndex = text.indexOf(endTag, contentStart);
+
+    // Leave unclosed start tags untouched so incomplete delimiters are not eaten accidentally.
+    if (endIndex === -1) {
+      result += text.slice(cursor);
+      break;
+    }
+
+    result += text.slice(cursor, startIndex);
+    result += text.slice(contentStart, endIndex);
+
+    cursor = endIndex + endTag.length;
+  }
+
+  return result;
+}

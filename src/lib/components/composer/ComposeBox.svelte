@@ -13,10 +13,19 @@
     appendAttachedImages,
     removeAttachedImageAt,
     clearAttachedImages,
-    extractImagesFromClipboard,
-    extractImagesFromDrop,
-  } from '$lib/imageAttachment';
+  } from '$lib/media/imageAttachment';
+  import {
+    type AttachedVideo,
+    type ClassifiedMediaFiles,
+    createAttachedVideo,
+    clearAttachedVideo,
+    classifyMediaFiles,
+    classifyDropMediaFiles,
+    classifyClipboardMediaFiles,
+  } from '$lib/media/mediaAttachment';
   import ImageAttachmentBar from './ImageAttachmentBar.svelte';
+  import VideoAttachmentBar from './VideoAttachmentBar.svelte';
+  import ComposeFooter from './ComposeFooter.svelte';
   import { createComposeExecutor, isEnterSubmitKey } from '$lib/composerSubmit';
 
   const executeComposePost = createComposeExecutor();
@@ -49,9 +58,10 @@
   // State & References
   // ==========================================
 
-  let postContent = $state("");
+  let postContent = $state('');
   let isPosting = $state(false);
   let attachedImages = $state<AttachedImage[]>([]);
+  let attachedVideo = $state<AttachedVideo | null>(null);
   let nsfw = $state(false);
 
   let textareaElem = $state<HTMLTextAreaElement | null>(null);
@@ -61,10 +71,12 @@
     [
       settingsStore.enterToSend ? msg.composerPlaceholderEnter : msg.composerPlaceholderNormal,
       ...(
-        composeTarget ? [msg.composerPlaceholderEsc] :
-        settingsStore.shortcutLatestReply ? [fmt(msg.composerPlaceholderAltR, { shortcut: settingsStore.shortcutLatestReply })] :
-        []
-      )
+        composeTarget
+          ? [msg.composerPlaceholderEsc]
+          : settingsStore.shortcutLatestReply
+            ? [fmt(msg.composerPlaceholderAltR, { shortcut: settingsStore.shortcutLatestReply })]
+            : []
+      ),
     ].join(' / ')
   );
 
@@ -89,7 +101,7 @@
   );
 
   export function hasInput() {
-    return !!postContent || attachedImages.length > 0;
+    return !!postContent || attachedImages.length > 0 || !!attachedVideo;
   }
 
   // ==========================================
@@ -114,37 +126,56 @@
   onDestroy(() => {
     // Release object URLs when component unmounts
     attachedImages = clearAttachedImages(attachedImages);
+    attachedVideo = clearAttachedVideo(attachedVideo);
   });
 
   // ==========================================
-  // Image Handling (Select, Drop, Paste, Remove)
+  // Media Handling (Select, Drop, Paste, Remove)
   // ==========================================
 
-  function handleFileSelect(e: Event) {
-    const files = (e.target as HTMLInputElement).files;
-    if (!files) return;
-    attachedImages = appendAttachedImages(attachedImages, files, MAX_IMAGES);
-    (e.target as HTMLInputElement).value = "";
-  }
-
-  export function handleDrop(e: DragEvent) {
-    e.preventDefault();
-    const imageFiles = extractImagesFromDrop(e);
-    if (imageFiles.length > 0) {
-      attachedImages = appendAttachedImages(attachedImages, imageFiles, MAX_IMAGES);
+  async function applyClassifiedMedia(classified: ClassifiedMediaFiles): Promise<boolean> {
+    if (classified.kind === 'video') {
+      attachedImages = clearAttachedImages(attachedImages);
+      attachedVideo = clearAttachedVideo(attachedVideo);
+      attachedVideo = await createAttachedVideo(classified.videoFile);
+      return true;
     }
+
+    if (classified.kind === 'images') {
+      attachedVideo = clearAttachedVideo(attachedVideo);
+      attachedImages = appendAttachedImages(attachedImages, classified.imageFiles, MAX_IMAGES);
+      return true;
+    }
+
+    return false;
   }
 
-  function handlePaste(e: ClipboardEvent) {
-    const imageFiles = extractImagesFromClipboard(e);
-    if (imageFiles.length > 0) {
+  async function handleFileSelect(e: Event) {
+    const input = e.target as HTMLInputElement;
+    if (!input.files) return;
+    await applyClassifiedMedia(classifyMediaFiles(input.files));
+    input.value = '';
+  }
+
+  export async function handleDrop(e: DragEvent) {
+    e.preventDefault();
+    await applyClassifiedMedia(classifyDropMediaFiles(e));
+  }
+
+  async function handlePaste(e: ClipboardEvent) {
+    const classified = classifyClipboardMediaFiles(e);
+    if (classified.kind !== 'none') {
       e.preventDefault();
-      attachedImages = appendAttachedImages(attachedImages, imageFiles, MAX_IMAGES);
+      await applyClassifiedMedia(classified);
     }
   }
 
   function removeImage(index: number) {
     attachedImages = removeAttachedImageAt(attachedImages, index);
+  }
+
+  function removeVideo() {
+    attachedVideo = clearAttachedVideo(attachedVideo);
   }
 
   // ==========================================
@@ -158,11 +189,15 @@
       composeTarget,
       targetAuthor,
       attachedImages,
+      attachedVideo,
       nsfw,
-      isEmpty: !postContent.trim() && attachedImages.length === 0,
-      onSetPosting: (v) => { isPosting = v; },
+      isEmpty: !postContent.trim() && attachedImages.length === 0 && !attachedVideo,
+      onSetPosting: (v) => {
+        isPosting = v;
+      },
       onResetState: (cleared) => {
-        attachedImages = cleared;
+        attachedImages = cleared.images;
+        attachedVideo = cleared.video;
         postContent = '';
         nsfw = false;
         autoResize();
@@ -217,9 +252,9 @@
     const post = composeTarget.item.post;
     const authorName = getDisplayName(targetAuthor);
     const avatarUrl = targetAuthor.avatar;
-    const textSnippet = composeTarget.type !== 'user_reply' && post?.record?.text || "";
+    const textSnippet = (composeTarget.type !== 'user_reply' && post?.record?.text) || '';
 
-    let title = "";
+    let title = '';
     if (composeTarget.type === 'reply') title = fmt(msg.composerBannerReply, { authorName });
     else if (composeTarget.type === 'user_reply') title = fmt(msg.composerBannerUserReply, { authorName });
     else if (composeTarget.type === 'quote') title = fmt(msg.composerBannerQuote, { authorName });
@@ -233,8 +268,8 @@
     return {
       title,
       avatarUrl,
-      textSnippet: textSnippet ? `${textSnippet.slice(0, 40)}...` : "",
-      isNotMutualFollow
+      textSnippet: textSnippet ? `${textSnippet.slice(0, 40)}...` : '',
+      isNotMutualFollow,
     };
   });
 </script>
@@ -255,12 +290,12 @@
             <div class="target-avatar-fallback"></div>
           {/if}
           <div class="target-meta">
-          <span class="target-title">
-            {#if previewData.isNotMutualFollow}
-              <span class="icon-base icon-not-mutual" title={msg.composerBannerNotMutual}></span>
-            {/if}
-          {previewData.title}
-          </span>
+            <span class="target-title">
+              {#if previewData.isNotMutualFollow}
+                <span class="icon-base icon-not-mutual" title={msg.composerBannerNotMutual}></span>
+              {/if}
+              {previewData.title}
+            </span>
             {#if previewData.textSnippet}
               <span class="target-snippet">{previewData.textSnippet}</span>
             {/if}
@@ -273,22 +308,30 @@
     </div>
   {/if}
 
-  <!-- Render attached image previews above the input area -->
+  <!-- Render attached image or video previews above the input area -->
   <ImageAttachmentBar
     images={attachedImages}
     bind:nsfw
     onRemove={removeImage}
   />
 
+  <VideoAttachmentBar
+    video={attachedVideo}
+    disabled={isPosting}
+    onRemove={removeVideo}
+  />
+
   {#if tags.length !== 0}
     <div class="tag-container">
-    {#each tags as tag}
-      <button
-        type="button"
-        class="tool-btn tag"
-        title={`${tag}\n${msg.composerRemoveTag}`}
-        onclick={() => { onRemoveTag(tag); }}
-      >{tag}</button>
+      {#each tags as tag}
+        <button
+          type="button"
+          class="tool-btn tag"
+          title={`${tag}\n${msg.composerRemoveTag}`}
+          onclick={() => {
+            onRemoveTag(tag);
+          }}
+        >{tag}</button>
       {/each}
     </div>
   {/if}
@@ -305,14 +348,7 @@
         rows="1"
         disabled={isPosting}
       ></textarea>
-
-      {#if postLength > 200}
-        <div class="post-length-footer">
-          <div class="post-length" class:exceeded={postLength > 300}>
-            {postLength}/300
-          </div>
-        </div>
-      {/if}
+      <ComposeFooter content={postContent} {postLength} />
     </div>
     <button
       type="button"
@@ -322,11 +358,11 @@
         fileInputElem?.click();
       }}
       title={msg.composerSelectImage}
-      disabled={attachedImages.length >= MAX_IMAGES}
+      disabled={isPosting || attachedImages.length >= MAX_IMAGES}
     ><span class="icon-base icon-image"></span></button>
     <input
       type="file"
-      accept="image/*"
+      accept="image/*,video/mp4"
       multiple
       bind:this={fileInputElem}
       onchange={handleFileSelect}
@@ -424,8 +460,10 @@
 
   .left-side {
     flex: 1;
+    min-width: 0;
   }
   textarea {
+    width: 100%;
     resize: none;
     overflow-y: hidden;
     box-sizing: border-box;
@@ -444,23 +482,6 @@
   textarea::placeholder {
     color: var(--text-muted);
     opacity: 0.7;
-  }
-
-  .post-length-footer {
-    display: flex;
-    justify-content: flex-end;
-    padding: 0 4px;
-  }
-
-  .post-length {
-    font-size: 11px;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .post-length.exceeded {
-    color: var(--danger-color);
-    font-weight: 600;
   }
 
   .tool-btn {

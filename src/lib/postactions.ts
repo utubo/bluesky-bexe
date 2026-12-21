@@ -2,7 +2,7 @@ import { setContext, getContext } from 'svelte';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { Menu, MenuItem, PredefinedMenuItem } from '@tauri-apps/api/menu';
-import { msg, fmt } from '$lib/i18n.svelte';
+import { msg, fmt, i18n } from '$lib/i18n.svelte';
 import { safely } from '$lib/errorStore.svelte';
 import {
   likePost,
@@ -21,6 +21,8 @@ import { toast } from '$lib/toast.svelte';
 import { feedStore, type Author } from '$lib/feedStore.svelte';
 import { savePostImage } from '$lib/imageSave';
 import { openConfirmDialog } from '$lib/customDialogStore.svelte';
+import { translate as translateExecute} from '$lib/translator';
+import { popupText } from '$lib/customTooltipStore.svelte';
 
 const POST_ACTIONS_CONTEXT_KEY = 'post_actions';
 
@@ -163,6 +165,17 @@ export function createPostActions(getItem: { item: FeedItem }) {
     act?.onQuote(item);
   }
 
+  async function translate() {
+    await safely(async () => {
+      const post = getPost();
+      const text = post.record?.text || post.value?.text;
+      if (text) {
+        const result = await translateExecute(text, i18n.locale);
+        popupText(msg.menuTranslate, result);
+      }
+    });
+  }
+
   /**
    * Calculates the 1-based index of the clicked image element within its container.
    */
@@ -288,6 +301,20 @@ export function createPostActions(getItem: { item: FeedItem }) {
       }));
     }
 
+    // Translate
+    if (post?.record?.langs?.[0] !== i18n.locale) {
+      if (!isPostMoreBtn || !actionIds.includes('translate')) {
+        menuItems.push(await MenuItem.new({
+          id: 'translate',
+          text: msg.menuTranslate,
+          action: () => {
+            toast.show(msg.toastTranslating);
+            translate();
+          },
+        }));
+      }
+    }
+
     // Open thread
     if (!isPostMoreBtn || !actionIds.includes('thread')) {
       menuItems.push(await MenuItem.new({
@@ -383,5 +410,6 @@ export function createPostActions(getItem: { item: FeedItem }) {
     showContextMenu,
     openPostWeb,
     quote,
+    translate,
   };
 }

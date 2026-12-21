@@ -1,3 +1,18 @@
+import { msg } from '$lib/i18n.svelte';
+
+export interface DialogButton {
+  label: string;
+  id: string;
+  key?: string;
+  type?: string;
+  focused?: boolean;
+}
+
+export interface DialogOption {
+  title?: string;
+  buttons?: DialogButton[];
+}
+
 export const customDialogStore = $state({
   isOpen: false,
   title: '',
@@ -10,7 +25,15 @@ export const customDialogStore = $state({
   iconPresets: [] as string[],
   suggestions: [] as string[],
   resolve: null as ((val: string | null) => void) | null,
+  buttons: [] as DialogButton[],
 });
+
+function defaultButtons(): DialogButton[] {
+  return [
+    { label: msg.cancel, id: '', key: 'Escape', type: 'cancel' },
+    { label: msg.ok, id: 'true', type: 'submit' },
+  ];
+}
 
 export function openInputDialog(
   title: string,
@@ -30,18 +53,20 @@ export function openInputDialog(
     customDialogStore.suggestions = suggestions;
     customDialogStore.isOpen = true;
     customDialogStore.resolve = resolve;
+    customDialogStore.buttons = defaultButtons();
   });
 }
 
-export function openConfirmDialog(message: string): Promise<string | null> {
+export function openConfirmDialog(message: string, options?: DialogOption): Promise<string | null> {
   return new Promise((resolve) => {
-    customDialogStore.title = '';
+    customDialogStore.title = options?.title || '';
     customDialogStore.message = message;
     customDialogStore.showInput = false;
     customDialogStore.showIconPicker = false;
     customDialogStore.iconPresets = [];
     customDialogStore.isOpen = true;
     customDialogStore.resolve = resolve;
+    customDialogStore.buttons = options?.buttons || defaultButtons();
   });
 }
 

@@ -6,6 +6,11 @@ const STORAGE_KEY = "bsky_session_data";
 
 const MENTIONS_MAX_PAGES = 5;
 
+const FEED_COLLECTIONS = new Set([
+  "app.bsky.feed.generator",
+  "app.bsky.feed.feedgen",
+]);
+
 // ==========================================
 // Interface / Type
 // ==========================================
@@ -231,6 +236,33 @@ export async function postQuote(
         cid: targetPost.cid,
       },
     },
+  });
+}
+
+export async function editPost( postUri: string, newText: string) {
+  const [, , repo, collection, rkey] = postUri.split('/');
+
+  const { data: current } = await agent.com.atproto.repo.getRecord({
+    repo,
+    collection,
+    rkey,
+  });
+
+  const rt = new RichText({ text: newText });
+  await rt.detectFacets(agent);
+
+  const updatedRecord = {
+    ...(current.value as Record<string, unknown>),
+    text: rt.text,
+    facets: rt.facets,
+  };
+
+  return await agent.com.atproto.repo.putRecord({
+    repo,
+    collection,
+    rkey,
+    record: updatedRecord,
+    swapRecord: current.cid,
   });
 }
 
@@ -722,7 +754,7 @@ async function fetchMyPosts() {
 }
 
 // Maximum size of the post cache to prevent excessive memory usage
-const MAX_POST_CACHE_SIZE = 1000;
+const MAX_POST_CACHE_SIZE = 500;
 
 // In-memory cache map for posts
 const postCache = new Map<string, any>();
@@ -822,5 +854,56 @@ export async function getProfileWithCache(did: string): Promise<AppBskyActorDefs
     profileCache.set(did, profile);
   }
   return profile;
+}
+
+// Validates a Bluesky repo identifier (DID or handle) without percent-encoding colons.
+function isSafeRepo(repo: string): boolean {
+  if (!repo || /[\s/?#\\]/.test(repo)) return false;
+  if (repo.startsWith("did:")) {
+    return /^did:[a-z0-9]+:[a-zA-Z0-9._:%-]+$/.test(repo);
+  }
+  return /^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(repo);
+}
+
+// Validates a record key (rkey) for safe path inclusion.
+function isSafeRkey(rkey: string): boolean {
+  return Boolean(rkey) && !/[\s/?#\\]/.test(rkey);
+}
+
+export function buildBskyWebUrlFromUri(uri: string): string {
+  const trimmed = uri.trim();
+  if (!trimmed.startsWith("at://")) return '';
+
+  const withoutScheme = trimmed.slice("at://".length);
+  const parts = withoutScheme.split("/");
+  if (parts.length !== 3) return '';
+
+  const [repo, collection, rkey] = parts;
+  if (!isSafeRepo(repo) || !isSafeRkey(rkey)) return '';
+
+  if (FEED_COLLECTIONS.has(collection)) {
+    return `https://bsky.app/profile/${repo}/feed/${encodeURIComponent(rkey)}`;
+  }
+
+  if (collection === "app.bsky.graph.list") {
+    return `https://bsky.app/profile/${repo}/lists/${encodeURIComponent(rkey)}`;
+  }
+
+  return '';
+}
+
+export async function fetchEditHistory(postUri: string) {
+  const params = new URLSearchParams({ uri: postUri });
+  const path = `/xrpc/app.bsky.feed.getPostVersions?${params.toString()}`;
+
+  const res = await agent.xrpc.fetchHandler(path, {
+    method: 'GET',
+  });
+
+  if (!res.ok) {
+    throw new Error(`getPostVersions failed (${res.status}): ${await res.text()}`);
+  }
+
+  return (await res.json()) as GetPostVersionsResponse;
 }
 

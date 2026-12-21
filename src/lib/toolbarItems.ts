@@ -41,24 +41,28 @@ export const PINNED_ICON_PRESETS = [
   //
   'icon-speech',
   'icon-list',
+  'icon-repost',
   'icon-image',
   'icon-video',
-  'icon-news',
   //
+  'icon-web',
+  'icon-news',
   'icon-book',
   'icon-code',
+  'icon-fire',
+  //
   'icon-1',
   'icon-2',
   'icon-3',
-  //
   'icon-food',
   'icon-shopping',
+  //
   'icon-music',
   'icon-game',
   'icon-palette',
-  //
   'icon-drive',
   'icon-flask',
+  //
   'icon-rocket',
   'icon-sparkle',
   'icon-paw',

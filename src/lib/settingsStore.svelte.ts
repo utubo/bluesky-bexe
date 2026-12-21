@@ -28,6 +28,7 @@ export const CUSTOMIZABLE_POST_ACTION_IDS = [
   'quote',
   'like',
   'bookmark',
+  'translate',
   'open_post_web',
 ] as const;
 
@@ -105,6 +106,11 @@ class SettingsStore {
   toolbarLeftItems = $state<ToolbarLeftItemConfig[]>([...DEFAULT_LEFT_ITEMS]);
   quickReply = $state(true);
   postActionItems = $state<CustomizablePostActionId[]>([...DEFAULT_POST_ACTION_ITEMS]);
+  showPostActionCounts = $state(true);
+  maskChar = $state('○');
+  maskStart = $state('||');
+  maskEnd = $state('||');
+  maskConfirm = $state('true');
 
   private cssUpdateTimer: any = null;
 
@@ -218,6 +224,19 @@ class SettingsStore {
       storageKey: 'app_post_action_items',
       parse: parsePostActionItems,
       serialize: (val: CustomizablePostActionId[]) => JSON.stringify(val),
+    },
+    showPostActionCounts: { storageKey: 'app_show_post_action_counts' },
+    maskChar: {
+      storageKey: 'app_mask_char',
+    },
+    maskStart: {
+      storageKey: 'app_mask_start',
+    },
+    maskEnd: {
+      storageKey: 'app_mask_end',
+    },
+    maskConfirm: {
+      storageKey: 'app_mask_confirm',
     },
   };
 

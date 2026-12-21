@@ -18,12 +18,13 @@
     getPostLikes,
     getDisplayName,
     getProfileWithCache,
+    fetchEditHistory,
   } from '$lib/bsky';
-  import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/postMedia';
+  import { extractEmbedImages, openImageViewer, type EmbedImage } from '$lib/embedMedia';
   import { expandMochotto } from '$lib/tokimeki/mochotto';
   import { setSkipBlurScroll } from '$lib/windowState';
   import { type Author } from '$lib/feedStore.svelte';
-  import { popupEmbedImages, popupProfile } from '$lib/customTooltipStore.svelte';
+  import { popupEmbedImages, popupProfile, popupText, popupDiff } from '$lib/customTooltipStore.svelte';
   // Components
   import QuoteCard from './QuoteCard.svelte';
   import QuickReply from './composer/QuickReply.svelte';
@@ -405,6 +406,17 @@
   function quickReplyUpdateHasInput(hasInput: boolean) {
     quickReplyHasInput = hasInput;
   }
+
+  async function handleClickEdited(e: MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!item.post.originalText) {
+      const hist = await fetchEditHistory(item?.post?.uri);
+      const texts = [];
+      item.post.originalText = hist.versions.at(-1)?.record.text;
+    }
+    popupDiff(msg.original, item.post.record.text, item.post.originalText);
+  }
 </script>
 
 <article
@@ -483,6 +495,13 @@
         <time class="post-time" datetime={timestamp} title={formattedTime.full}>
           {formattedTime.short}
         </time>
+        {#if post.editedAt}
+          <span
+            class="edited clickable"
+            title={msg.showOriginal}
+            onclick={handleClickEdited}
+          >{msg.edited}</span>
+        {/if}
         <div class="author-name">
           {getDisplayName(author)}
         </div>
@@ -634,7 +653,7 @@
 
   .post-content-area {
     min-width: 0;
-    flex: 1;
+    margin: auto 0;
   }
 
   .card.post.continued {
@@ -693,10 +712,15 @@
     color: var(--text-main);
   }
 
-  .post-time {
+  .post-time, .edited {
     color: var(--text-muted);
     font-size: var(--font-sm);
     flex-shrink: 0;
+  }
+
+  .edited {
+    margin-left: .5em;
+    cursor: pointer;
   }
 
   .indicators {
@@ -1048,7 +1072,6 @@
       width: 36px;
       height: 36px;
       margin-top: var(--sp-xs);
-      position: absolute;
     }
     .thread-line {
       min-height: 24px;
@@ -1064,6 +1087,7 @@
 
   :global(.card.post.expanded),
   :global(.card.post.focus) {
+    min-height: 40px;
     .post-text-paragraph {
       max-height: 100%;
       white-space: pre-wrap;

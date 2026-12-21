@@ -20,10 +20,11 @@
 
   /* post action */
   --svg-reply: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d=" M15.5 21a9.5 9.5 0 1 1 6-10.5q1 5-2 6.5-5 1-3-9m-0.5 2a4.5 4.5 0 1 0 0 4"/></svg>');
-  --svg-repost: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4m-14 2v-2a4 4 0 0 1 4-4h14m-14 18l-4-4 4-4m14-2v2a4 4 0 0 1-4 4h-14"/></svg>');
+  --svg-repost: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4m-14 2v-2a4 4 0 0 1 4-4h14m-14 16.5l-4-4 4-4m14-2v2a4 4 0 0 1-4 4h-14"/></svg>');
   --svg-quote: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5H3v8h4c0 5-4 8-4 8z"/><path d="M14 21c3 0 7-1 7-8V5h-7v8h4c0 5-4 8-4 8z"/></svg>');
-  --svg-heart: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>');
+  --svg-heart: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>');
   --svg-bookmark: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>');
+  --svg-translate: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12l4-9 4 9m-6-2.5h4m9 2v1.5m-4.5 1h9m-8 0q0 4 7 7.5m0-7.5q0 4-7 7.5"/></svg>');
   --svg-web: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18m-8-6h16m0-6h-16"/></svg>');
   --svg-follow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M19 22v-4a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v4'></path><circle cx='11.5' cy='7' r='4'></circle><line x1='20' y1='8' x2='20' y2='14'></line><line x1='23' y1='11' x2='17' y2='11'></line></svg>");
 
@@ -32,10 +33,12 @@
   --svg-video: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='6' width='14' height='12' rx='2' ry='2'></rect><path d='M22 8l-6 4 6 4V8z'></path></svg>");
 
   /* composer */
-  --svg-nsfw: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><mask id='cutout'><rect x='1.5' y='1.5' width='21' height='21' rx='3' fill='white'/><text x='12' y='10.5' font-size='7.5' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='black'>NS</text><text x='12' y='18' font-size='7.5' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='black'>FW</text></mask><rect x='0' y='0' width='24' height='24' fill='black' mask='url(%23cutout)'/></svg>");
+  --svg-nsfw: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='black' fill='none' stroke-width='1'><rect x='1.5' y='1.5' width='21' height='21' rx='3' stroke-width='2'/><text x='12' y='10.5' font-size='7.5' font-family='sans-serif' font-weight='100' text-anchor='middle'>NS</text><text x='12' y='19' font-size='7.5' font-family='sans-serif' font-weight='100' text-anchor='middle' fill='black'>FW</text></svg>");
   --svg-close: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><line x1='18' y1='6' x2='6' y2='18'></line><line x1='6' y1='6' x2='18' y2='18'></line></svg>");
   --svg-not-mutual: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><line x1='17' y1='8' x2='23' y2='14'/><line x1='23' y1='8' x2='17' y2='14'/></svg>");
   --svg-quick-reply: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v6a4 4 0 0 0 4 4h10"/><polyline points="15 9 20 14 15 19"/></svg>');
+  --svg-eye-off: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>');
+  --svg-eye: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>');
 
   /* notifications */
   --svg-heart-via-repost: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'><path d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 1.48-.51 2.86-1.41 4.13-.69-.4-1.5-.63-2.34-.63-2.62 0-4.75 2.13-4.75 4.75 0 1.38.59 2.62 1.53 3.49-.99.95-2.04 1.88-3.03 2.11zm6.25-7.35l2.75 2.5h-2v2.5h-3v-1.5h1.5v-1h-2l2.75-2.5zm0 7l-2.75-2.5h2v-2.5h3v1.5h-1.5v1h2l-2.75 2.5z'/></svg>");
@@ -53,7 +56,7 @@
   --svg-drive: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l1.5-5c.3-1 1.2-1.5 2.2-1.5h6.6c1 0 1.9.5 2.2 1.5L19 13"/><rect x="3.5" y="13" width="17" height="5.5" rx="2"/><circle cx="7.5" cy="18.5" r="1.5" fill="black"/><circle cx="16.5" cy="18.5" r="1.5" fill="black"/></svg>');
   --svg-family: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="6.5" r="2.5"/><path d="M4 19.5v-2.5a4 4 0 0 1 4-4h1a4 4 0 0 1 4 4v2.5"/><circle cx="16.5" cy="10.5" r="2"/><path d="M13.5 19.5v-1.5a3 3 0 0 1 3-3h.5a3 3 0 0 1 3 3v1.5"/></svg>');
   --svg-code: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="8 7 3 12 8 17"/><polyline points="16 7 21 12 16 17"/><line x1="14" y1="5" x2="10" y2="19"/></svg>');
-  --svg-game: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="11" rx="5"/><line x1="8" y1="10.5" x2="8" y2="14.5"/><line x1="6" y1="12.5" x2="10" y2="12.5"/><circle cx="15.5" cy="11.5" r="1" fill="black"/><circle cx="17.8" cy="13.5" r="1" fill="black"/></svg>');
+  --svg-game: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 5h4.5q4 0 5 4l0.5 7a2 2 0 0 1-6 0h-8a2 2 0 0 1-6 0l0.5-7q0.5-4 5-4zm-6.5 5.5h4m-2-2v4m8-2"/><circle cx="14" cy="10" r="1.7" fill="black"/><circle cx="17.8" cy="12" r="1.7" fill="black"/></svg>');
   --svg-music: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l10-2v13"/><circle cx="6.5" cy="18" r="2.5" fill="black"/><circle cx="16.5" cy="16" r="2.5" fill="black"/></svg>');
   --svg-news: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><rect x="6.5" y="7.5" width="5" height="4.5" rx="1"/><line x1="14" y1="8" x2="17.5" y2="8"/><line x1="14" y1="11.5" x2="17.5" y2="11.5"/><line x1="6.5" y1="15.5" x2="17.5" y2="15.5"/></svg>');
   --svg-book: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5c-2.2-1.8-5.5-2-8.5-1.2v13.2c3-.8 6.3-.6 8.5 1.2 2.2-1.8 5.5-2 8.5-1.2V5.3c-3-.8-6.3-.6-8.5 1.2z"/><line x1="12" y1="6.5" x2="12" y2="19.7"/></svg>');
@@ -61,8 +64,9 @@
   --svg-rocket: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="black" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5q-10-3-7 7l10 10 7-7zm7 7l5 1l-11 11-1-5m7.5 0.5l-4-4"/><circle cx="10" cy="10" r="2"/></svg>');
   --svg-shopping: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5" fill="black"/><circle cx="18" cy="20" r="1.5" fill="black"/><path d="M2.5 3h3l2.2 11.5h11.3l2-8.5H6.2"/><line x1="8" y1="14.5" x2="19.5" y2="14.5"/></svg>');
   --svg-sparkle: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"/></svg>');
-  --svg-palette: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5a9.5 9.5 0 0 0 0 19h1.2a2.3 2.3 0 0 0 2.3-2.3 2.2 2.2 0 0 0-.6-1.5 2.2 2.2 0 0 1 1.6-3.7H19a3 3 0 0 0 3-3c0-4.7-4.5-8.5-10-8.5z"/><circle cx="8" cy="11" r="1.2" fill="black"/><circle cx="10.5" cy="7.5" r="1.2" fill="black"/><circle cx="14.5" cy="7.5" r="1.2" fill="black"/></svg>');
+  --svg-palette: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5a9.5 9.5 0 0 0 0 19h1.2a2.3 2.3 0 0 0 2.3-2.3 2.2 2.2 0 0 0-.6-1.5 2.2 2.2 0 0 1 1.6-3.7H19a3 3 0 0 0 3-3c0-4.7-4.5-8.5-10-8.5z"/><circle cx="7" cy="13" r="1" fill="black"/><circle cx="9.2" cy="8" r="1" fill="black"/><circle cx="14.5" cy="8" r="1" fill="black"/></svg>');
   --svg-flask: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L5.2 17.8A2 2 0 0 0 7 20.8h10a2 2 0 0 0 1.8-3L14 9.5V3"/><line x1="7.5" y1="15" x2="16.5" y2="15"/></svg>');
+  --svg-fire: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m11.5 11q-7.5 6-1.5 10q-4.5-0.8-5-4.5s-0.5-2.7 2-5.5s1.5-5 1.5-6q1.5 1 2.5 3q1-2 1-5q12 15.5 2 18q6-4-1.5-10z"/></svg>');
   --svg-down: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>');
   --svg-flower: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" stroke="black" stroke-width="1" fill="none"><circle cx="12" cy="7" r="3.5"/><circle cx="17" cy="12" r="3.5"/><circle cx="12" cy="17" r="3.5"/><circle cx="7" cy="12" r="3.5"/><circle cx="12" cy="12" r="2"/></svg>');
   --svg-asterisk: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black"><polygon points="12,4.5 13.3,12 12,19.5 10.7,12"/><polygon points="5.5,8.25 12.65,10.95 18.5,15.75 11.35,13.05"/><polygon points="18.5,8.25 12.65,13.05 5.5,15.75 11.35,10.95"/></svg>');
@@ -166,6 +170,12 @@
   background-color: var(--icon-color-bookmark);
   -webkit-mask-image: var(--svg-bookmark);
   mask-image: var(--svg-bookmark);
+}
+
+.icon-translate, .icon-translates {
+  background-color: var(--icon-color-translate);
+  -webkit-mask-image: var(--svg-translate);
+  mask-image: var(--svg-translate);
 }
 
 .icon-web {
@@ -312,6 +322,12 @@
   mask-image: var(--svg-flask);
 }
 
+.icon-fire {
+  background-color: currentColor;
+  -webkit-mask-image: var(--svg-fire);
+  mask-image: var(--svg-fire);
+}
+
 .icon-sparkle {
   background-color: currentColor;
   -webkit-mask-image: var(--svg-sparkle);
@@ -376,6 +392,18 @@
   background-color: currentColor;
   -webkit-mask-image: var(--svg-quick-reply);
   mask-image: var(--svg-quick-reply);
+}
+
+.icon-eye-off, .mask-preview-icon {
+  background-color: currentColor;
+  -webkit-mask-image: var(--svg-eye-off);
+  mask-image: var(--svg-eye-off);
+}
+
+.icon-eye {
+  background-color: currentColor;
+  -webkit-mask-image: var(--svg-eye);
+  mask-image: var(--svg-eye);
 }
 
 .icon-reset {

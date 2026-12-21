@@ -43,7 +43,10 @@
   });
 
   function focusDefaultElement() {
-    if (customDialogStore.showInput && inputElement) {
+    const defaultBtn = document.querySelector('.dialog-btn-focused');
+    if (defaultBtn) {
+      defaultBtn.focus();
+    } else if (customDialogStore.showInput && inputElement) {
       inputElement.focus();
     } else {
       dialogElement?.focus();
@@ -62,7 +65,7 @@
         closeDialog(trimmed);
       }
     } else {
-      closeDialog('ok');
+      closeDialog(customDialogStore.buttons?.find(b => b.type === 'submit')?.id || 'ok');
     }
   }
 
@@ -83,6 +86,9 @@
 
   function handleKeyDown(e: KeyboardEvent) {
     e.stopPropagation();
+    if (e.nativeEvent?.isComposing) {
+      return false;
+    }
 
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -108,6 +114,16 @@
         if (document.activeElement === lastElement) {
           e.preventDefault();
           firstElement.focus();
+        }
+      }
+    }
+
+    for (const btn of customDialogStore.buttons) {
+      if (e.key === btn.key) {
+        if (btn.type === 'submit') {
+          handleSubmit(e);
+        } else {
+          closeDialog(btn.id);
         }
       }
     }
@@ -162,7 +178,7 @@
               class="dialog-btn reset"
               onclick={() => closeDialog('')}
             >
-              {msg.reset || 'Reset'}
+              {msg.reset}
             </button>
           </div>
         {:else}
@@ -216,12 +232,22 @@
           {/if}
 
           <div class="dialog-actions">
-            <button type="button" class="dialog-btn cancel" onclick={() => closeDialog(null)}>
-              {msg.cancel || "Cancel"}
-            </button>
-            <button type="submit" class="dialog-btn submit">
-              {msg.ok || "OK"}
-            </button>
+            {#each customDialogStore.buttons as btn}
+              <button
+                type="button"
+                class="dialog-btn {btn.type}"
+                class:dialog-btn-focused={btn.focused}
+                onclick={(e) => {
+                console.log(btn);
+                  if (btn.type === 'submit') {
+                    handleSubmit(e);
+                  } else {
+                    closeDialog(btn.id);
+                  }
+                }}>
+                {btn.label}
+              </button>
+            {/each}
           </div>
         {/if}
       </form>
@@ -247,8 +273,7 @@
     border: 1px solid var(--border-color);
     border-radius: 12px;
     padding: 16px;
-    width: 100%;
-    max-width: 320px;
+    max-width: calc(100% - 1em);
     box-shadow: var(--box-shadow);
     outline: none;
   }
@@ -265,7 +290,7 @@
     font-size: var(--font-lg);
     color: var(--text-main);
     white-space: pre-wrap;
-    line-height: 1;
+    line-height: 1.2;
   }
 
   .dialog-image {
@@ -384,6 +409,7 @@
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+    flex-wrap: wrap;
   }
 
   .dialog-btn {
@@ -393,6 +419,7 @@
     font-weight: 500;
     cursor: pointer;
     border: none;
+    white-space: nowrap;
   }
 
   .dialog-btn.cancel {

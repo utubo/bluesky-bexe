@@ -10,6 +10,7 @@
   import { feedStore, type Author, type TabType } from '$lib/feedStore.svelte';
   import { getProfile, getMyFeedsAndLists, atUriToBskyUrl, type MyFeed } from '$lib/bsky';
   import { setSkipBlurScroll } from '$lib/windowState';
+  import { buildBskyWebUrlFromUri } from '$lib/bsky';
   import { msg } from '$lib/i18n.svelte';
   import {
     TOOLBAR_ITEM_DEFINITIONS,
@@ -351,8 +352,83 @@
     settingsStore.saveToolbarLeftItems();
   }
 
+  function getSearchURL(query: string): string {
+    if (query.startsWith('#')) {
+      return 'hashtag/' + encodeURI(query.slice(1));
+    } else {
+      return 'search?=' + encodeURI(query);
+    }
+  }
+
+  function getUrl(item: { id: string, type?: string }): string {
+    const BASE = 'https://bsky.app/';
+    if (!item) {
+      return '';
+    } else if (item.id === 'timeline') {
+      return BASE;
+    } else if (item.id === 'mentions' || item.id === 'notifications') {
+      return BASE + 'notifications';
+    } else if (item.id === 'bookmarks') {
+      return BASE + 'saved';
+    } else if (item.id === 'likes') {
+      // not supported
+    } else if (item.id === 'feeds') {
+      return BASE + 'feeds';
+    } else if (item.id === 'search') {
+      return BASE + 'search';
+    } else if (item.id === 'repeat_search') {
+      return BASE + getSearchURL(lastSearchQuery);
+    } else if (item.id === 'search_tab') {
+      return BASE + getSearchURL(currentQuery);
+    } else if (item.type === 'pinned_search') {
+      return BASE + getSearchURL(item.query);
+    } else if (item.type === 'my_posts') {
+      return BASE + `profile/${feedStore.handle}`
+    } else if (item.type === 'user_posts') {
+      return BASE + `profile/${selectedUser?.handle || selectedUser?.did}`
+    } else if (item.id === 'feed_tab') {
+      return buildBskyWebUrlFromUri(selectedFeed.uri);
+    } else if (item.type === 'pinned_feed' || item.type === 'pinned_list') {
+      return buildBskyWebUrlFromUri(item.uri);
+    }
+    return '';
+  }
+
   async function showContextMenu(e: MouseEvent) {
     const menuItems = [];
+    let sepIndex = 0;
+
+    const addSep = async () => {
+      if (menuItems.length !== sepIndex) {
+        await menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
+        sepIndex = menuItems.length;
+      }
+    };
+
+    const clickedItemId = (e.target as HTMLElement | null)
+      ?.closest<HTMLElement>('[data-item-id]')
+      ?.dataset.itemId;
+    const item = clickedItemId
+      ? leftItems.find((toolbarItem) => toolbarItem.id === clickedItemId)
+      : undefined;
+
+    const hiddenItems = getHiddenToolbarItems(leftItems);
+
+    for (const item of hiddenItems) {
+      const entry = await buildHiddenItemMenuEntry(item, e);
+      if (entry) {
+        menuItems.push(entry);
+      }
+    }
+
+    await addSep();
+
+    const addSubmenu = await buildAddItemSubmenu(hiddenItems);
+    if (addSubmenu) {
+      menuItems.push(addSubmenu);
+    }
+
+    await addSep();
 
     const pinnableItem = createPinnedItemFromTemporary(e);
     if (pinnableItem) {
@@ -369,15 +445,7 @@
           },
         })
       );
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
     }
-
-    const clickedItemId = (e.target as HTMLElement | null)
-      ?.closest<HTMLElement>('[data-item-id]')
-      ?.dataset.itemId;
-    const item = clickedItemId
-      ? leftItems.find((toolbarItem) => toolbarItem.id === clickedItemId)
-      : undefined;
 
     if (isPinnedToolbarItem(item)) {
       menuItems.push(
@@ -389,24 +457,6 @@
           },
         })
       );
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-    }
-
-    const hiddenItems = getHiddenToolbarItems(leftItems);
-
-    for (const item of hiddenItems) {
-      const entry = await buildHiddenItemMenuEntry(item, e);
-      if (entry) {
-        menuItems.push(entry);
-      }
-    }
-
-    if (menuItems.length) {
-      menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
-    }
-    const addSubmenu = await buildAddItemSubmenu(hiddenItems);
-    if (addSubmenu) {
-      menuItems.push(addSubmenu);
     }
 
     const targetItemId = getTargetCustomizableItemId(e);
@@ -422,7 +472,22 @@
       }));
     }
 
-    menuItems.push(await PredefinedMenuItem.new({ item: 'Separator' }));
+    const url = getUrl(item);
+    if (url) {
+      menuItems.push(
+        await MenuItem.new({
+          id: `view_on_web`,
+          text: msg.menuViewOnWeb,
+          action: async () => {
+            setSkipBlurScroll();
+            await openUrl(url);
+          },
+        })
+      );
+    }
+
+    await addSep();
+
     menuItems.push(await MenuItem.new({
       id: 'settings',
       text: msg.navSettings,
@@ -751,10 +816,6 @@
   .tool-btn .icon-base {
     width: var(--icon-size) !important;
     height: var(--icon-size) !important;
-  }
-
-  .tool-btn .icon-likes {
-    width: calc(var(--icon-size) * 0.92) !important;
   }
 
   .tool-btn:hover:not(.loading), .tool-btn:focus:not(.loading) {
