@@ -15,7 +15,7 @@ class ToastManager {
     message: string,
     type: ToastType = 'info',
     duration = 4000
-  ) {
+  ): string {
     const id = Math.random().toString(36).substring(2, 9);
     const newToast: ToastMessage = { id, message, type };
 
@@ -26,6 +26,7 @@ class ToastManager {
         this.remove(id);
       }, duration);
     }
+     return id;
   }
 
   /** Displays an error toast message */

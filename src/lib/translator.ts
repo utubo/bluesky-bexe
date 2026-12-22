@@ -6,9 +6,26 @@ const DEFAULT_LINGVA_INSTANCES = [
   'https://lingva.ml',
 ];
 
-function normalizeLang(lang?: string, fallback = 'ja'): string {
-  const raw = (lang || fallback).trim();
-  return raw.split('-')[0].toLowerCase() || fallback;
+function normalizeLang(lang: string | null, fallback = 'en'): string {
+  const raw = (lang ?? '').trim();
+  if (!raw) return fallback;
+
+  // Replace '_' with '-' (e.g. "zh_CN" -> "zh-CN") and take primary subtag
+  const primary = raw.replace(/_/g, '-').split('-')[0]?.toLowerCase();
+  return primary || fallback;
+}
+
+function getOsDefaultLang(fallback = 'en'): string {
+  if (typeof window === 'undefined') {
+    return fallback;
+  }
+
+  const candidate =
+    navigator.languages?.[0] ||
+    navigator.language ||
+    Intl.DateTimeFormat().resolvedOptions().locale;
+
+  return normalizeLang(candidate, fallback);
 }
 
 function sanitizeText(text: string, maxLen = 450): string {
@@ -83,14 +100,14 @@ async function tryMyMemory(
 
 export async function translate(
   text: string,
-  targetLang: string,
+  targetLang: string = '',
   sourceLang: string = 'auto',
   instances: string[] = DEFAULT_LINGVA_INSTANCES
 ): Promise<string> {
   const query = sanitizeText(text);
   if (!query) return '';
 
-  const resolvedTarget = normalizeLang(targetLang);
+  const resolvedTarget = normalizeLang(targetLang || getOsDefaultLang());
   const resolvedSource = normalizeLang(sourceLang, 'auto');
 
   try {
