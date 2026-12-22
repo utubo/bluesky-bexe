@@ -842,6 +842,15 @@
   /* ==========================================
    * 4. Body Text & Parent Styling
    * ========================================== */
+  .post-header {
+    grid-column: 2;
+    display: flex;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: var(--dur);
+  }
+
   .post-body {
     cursor: default;
     outline: none;
@@ -1038,13 +1047,6 @@
     }
   }
 
-  .card.post:not(.focus):has(.media-items) {
-    .post-header {
-      display: flex;
-      height: 0;
-    }
-  }
-
   /* Partial State */
   :global(.card.post.partial):not(.focus):not(.expanded) {
     .post-text {
@@ -1118,8 +1120,9 @@
     }
 
     .post-header {
-      grid-column: 2;
-      display: flex;
+      max-height: 3.5em;
+      overflow: visible;
+      opacity: 1;
     }
 
     .post-content-area > .post-body {
