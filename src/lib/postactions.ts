@@ -21,7 +21,7 @@ import { toast } from '$lib/toast.svelte';
 import { feedStore, type Author } from '$lib/feedStore.svelte';
 import { savePostImage } from '$lib/imageSave';
 import { openConfirmDialog } from '$lib/customDialogStore.svelte';
-import { translate as translateExecute} from '$lib/translator';
+import { translate as translateExecute } from '$lib/translator';
 import { popupText } from '$lib/customTooltipStore.svelte';
 
 const POST_ACTIONS_CONTEXT_KEY = 'post_actions';
@@ -170,7 +170,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
       const post = getPost();
       const text = post.record?.text || post.value?.text;
       if (text) {
-        const result = await translateExecute(text, i18n.locale);
+        const result = await translateExecute(text);
         popupText(msg.menuTranslate, result);
       }
     });
@@ -307,9 +307,10 @@ export function createPostActions(getItem: { item: FeedItem }) {
         menuItems.push(await MenuItem.new({
           id: 'translate',
           text: msg.menuTranslate,
-          action: () => {
-            toast.show(msg.toastTranslating);
-            translate();
+          action: async () => {
+            const id = toast.show(msg.toastTranslating);
+            await translate();
+            toast.remove(id);
           },
         }));
       }
