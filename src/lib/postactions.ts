@@ -147,8 +147,7 @@ export function createPostActions(getItem: { item: FeedItem }) {
     });
   }
 
-  async function openPostWeb() {
-    await safely(async () => {
+  function getUrl(): string {
       const post = getPost();
       const author = getAuthor();
       const uri = post?.uri;
@@ -156,7 +155,16 @@ export function createPostActions(getItem: { item: FeedItem }) {
       const rkey = parts[parts.length - 1];
       const actor = author?.handle || author?.did;
       if (actor && rkey) {
-        await openUrl(`https://bsky.app/profile/${actor}/post/${rkey}`);
+        return `https://bsky.app/profile/${actor}/post/${rkey}`;
+      }
+      return '';
+  }
+
+  async function openPostWeb() {
+    await safely(async () => {
+      const url = getUrl();
+      if (url) {
+        await openUrl(url);
       }
     });
   }
@@ -331,6 +339,18 @@ export function createPostActions(getItem: { item: FeedItem }) {
         id: 'open_post_web',
         text: msg.menuOpenPostWeb,
         action: openPostWeb,
+      }));
+    }
+
+    // Copy URL
+    if (!isPostMoreBtn || !actionIds.includes('open_post_web')) {
+      menuItems.push(await MenuItem.new({
+        id: 'copy_url',
+        text: msg.menuCopyUrl,
+        action: async () => {
+          const url = getUrl();
+          await navigator.clipboard.writeText(url);
+        },
       }));
     }
 
