@@ -718,7 +718,12 @@
           <div class="account-row">
             <span class="account-handle-text">{acc.handle}</span>
             {#if acc.handle === currentHandle}
-              <span class="active-tag">{msg.settingActiveAccount}</span>
+              <span class="active-tag">
+                <svg viewBox="0 0 16 16" class="check-mark" stroke="currentColor" stroke-width="2" fill="none">
+                  <path d="M2 8l5 5l8-8"/>
+                </svg>
+                {msg.settingActiveAccount}
+              </span>
             {:else}
               <button
                 type="button"
@@ -1148,6 +1153,8 @@
   .active-tag,
   .switch-btn,
   .remove-btn {
+    display: inline-flex;
+    gap: 4px;
     font-size: var(--font-xs);
     padding: 2px 8px;
     border-radius: 4px;
@@ -1156,6 +1163,11 @@
 
   .active-tag {
     cursor: default;
+    align-items: center;
+  }
+
+  .check-mark {
+    height: 1em;
   }
 
   .switch-btn {

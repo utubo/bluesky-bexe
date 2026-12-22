@@ -524,7 +524,8 @@
           ></span>{/if}<span class="post-text-content">{@html repostPrefix}{@html formattedPostHtml}</span></p>
         </div>
 
-        <div class="rich-content">
+        <div class="rich-content" class:is-open={expanded || isFocused || (!item.continued && settingsStore.alwaysShowRichContent)}>
+          <div class="rich-content-inner">
           <!-- External Link Preview Card -->
           {#if externalEmbed && embedImages.length === 0}
             <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -607,6 +608,7 @@
             {onOpenThread}
           />
         </div>
+        </div>
       </div>
     </div>
   </div>
@@ -637,10 +639,25 @@
     padding: var(--sp-xs) var(--sp-md);
     display: flex;
     flex-direction: column;
-    transition: var(--trans-bc);
+    transition: var(--dur);
     overflow-anchor: none;
     cursor: default;
     outline: none;
+  }
+
+  .rich-content {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: var(--dur);
+    & > .rich-content-inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+    &.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
   }
 
   .main-post-wrapper {
@@ -805,7 +822,7 @@
     border-radius: 50%;
     object-fit: cover;
     background-color: var(--border-border);
-    transition: var(--trans-bc);
+    transition: var(--dur);
     z-index: 1;
     cursor: pointer;
   }
@@ -841,7 +858,7 @@
   .post-text-paragraph {
     margin: 0;
     color: var(--text-main);
-    transition: var(--trans-bc);
+    transition: var(--dur);
     max-height: 1.35em;
     word-break: break-word;
     white-space: nowrap;
@@ -885,7 +902,7 @@
     background: var(--bg-card-secondaly);
     font-size: var(--font-md);
     cursor: pointer;
-    transition: var(--trans-bc);
+    transition: var(--dur);
   }
   .external-card:hover {
     background: var(--bg-card-focus);
@@ -960,7 +977,7 @@
     border-radius: var(--rad-lg);
     max-width: 100%;
     max-height: var(--media-thumb-height-sm);
-    transition: var(--trans-bc);
+    transition: var(--dur);
     display: inline-block;
   }
 
@@ -1008,9 +1025,6 @@
   /* Compact (Default when not expanded/partial/focus) */
   .card.post:not(.focus):not(.expanded) {
     &:not(.always-rich) {
-      .rich-content {
-        display: none;
-      }
       &:has(.media-items) .post-media-badge {
         display: inline-block;
       }
@@ -1125,6 +1139,7 @@
     .media-wrapper video {
       max-height: var(--media-thumb-height);
       object-fit: contain;
+      transition: var(--trans-bc);
     }
 
     .media-items {
