@@ -384,7 +384,7 @@
       return BASE + getSearchURL(item.query);
     } else if (item.type === 'my_posts') {
       return BASE + `profile/${feedStore.handle}`
-    } else if (item.type === 'user_posts') {
+    } else if (item.type === 'user') {
       return BASE + `profile/${selectedUser?.handle || selectedUser?.did}`
     } else if (item.id === 'feed_tab') {
       return buildBskyWebUrlFromUri(selectedFeed.uri);
