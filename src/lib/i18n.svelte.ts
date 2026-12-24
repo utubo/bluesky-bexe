@@ -202,6 +202,12 @@ const dictionaries = {
     formatTagTime: '時刻(HHMMSS)',
     formatTagIndex: '画像番号',
     formatTagSnippet: '本文の抜粋',
+
+    serverStatusDegraded: 'Blueskyサーバーエラー({status})',
+    serverStatusRateLimited: 'API制限オーバー',
+    serverStatusAuthenticationError: '認証エラー',
+    serverStatusTimedOut: 'タイムアウト',
+    serverStatusNetworkError: '通信エラー',
   },
   en: {
     sec: 'sec',
@@ -387,6 +393,13 @@ const dictionaries = {
     formatTagTime: 'Time(HHMMSS)',
     formatTagIndex: 'Index',
     formatTagSnippet: 'Snippet',
+
+    serverStatusDegraded: 'Server error ({status})',
+    serverStatusRateLimited: 'Rate limited',
+    serverStatusAuthenticationError: 'Authentication error',
+    serverStatusTimedOut: 'Timed out',
+    serverStatusNetworkError: 'Network error',
+
   }
 };
 

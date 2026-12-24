@@ -1,6 +1,7 @@
 import { AtpAgent, RichText } from "@atproto/api";
 import { AppBskyActorDefs } from '@atproto/api';
 import { settingsStore } from '$lib/settingsStore.svelte';
+import { msg, fmt } from '$lib/i18n.svelte';
 
 const STORAGE_KEY = "bsky_session_data";
 
@@ -130,7 +131,7 @@ export function toFeed(rawList: any, cursor = ''): Feed {
 }
 
 export async function getTimeline(cursor?: string): Promise<Feed> {
-  const res = await agent.getTimeline({ cursor });
+  const res = await runBsky(() => agent.getTimeline({ cursor }));
   return toFeed(res.data.feed, res.data.cursor);
 }
 
@@ -187,9 +188,15 @@ export function nsfwLabel(nsfw?: boolean) {
 }
 
 /** Sends a new post (supports URLs and mentions) */
+type PostRecordInput = Parameters<typeof agent.post>[0];
+
+export async function post(record: PostRecordInput): Promise<PostRef> {
+  return await runBsky(() => agent.post(record));
+}
+
 export async function postText(text: string, nsfw?: boolean): Promise<PostRef> {
   const { text: processedText, facets } = await createRichText(text);
-  return await agent.post({
+  return await post({
     text: processedText,
     facets,
     createdAt: new Date().toISOString(),
@@ -205,7 +212,7 @@ export async function postReply(
   nsfw?: boolean
 ): Promise<PostRef> {
   const { text: processedText, facets } = await createRichText(text);
-  return await agent.post({
+  return await post({
     text: processedText,
     facets,
     createdAt: new Date().toISOString(),
@@ -224,7 +231,7 @@ export async function postQuote(
   nsfw?: boolean
 ): Promise<PostRef> {
   const { text: processedText, facets } = await createRichText(text);
-  return await agent.post({
+  return await post({
     text: processedText,
     facets,
     createdAt: new Date().toISOString(),
@@ -324,7 +331,7 @@ export async function postWithImages(
     };
   }
 
-  return await agent.post(postData);
+  return await post(postData);
 }
 
 export async function repostPost(uri: string, cid: string): Promise<string | undefined> {
@@ -905,5 +912,68 @@ export async function fetchEditHistory(postUri: string) {
   }
 
   return (await res.json()) as GetPostVersionsResponse;
+}
+
+// Error handling
+type ErrorKind =
+  | 'server'
+  | 'timeout'
+  | 'network'
+  | 'user'
+  | 'app_bug';
+
+export class BskyError extends Error {
+  readonly kind: ErrorKind;
+  readonly status?: number;
+  readonly causeError: unknown;
+
+  constructor(kind: ErrorKind, message: string, causeError: unknown, status?: number) {
+    super(message);
+    this.name = 'BskyError';
+    this.kind = kind;
+    this.status = status;
+    this.causeError = causeError;
+  }
+}
+
+function extractStatus(err: any): number | undefined {
+  const raw = err?.status ?? err?.response?.status ?? err?.cause?.status;
+  return typeof raw === 'number' ? raw : undefined;
+}
+
+function toFriendlyError(err: unknown): Error {
+  const anyErr = err as any;
+  const status = extractStatus(anyErr);
+  const message = anyErr instanceof Error ? anyErr.message : String(anyErr ?? '');
+  if (anyErr?.name === 'AbortError' || anyErr?.code === 'TIMEOUT' || /timeout|timed out/i.test(message)) {
+    return new BskyError('timeout', msg.serverStatusTimedOut, err, status);
+  }
+  if (status === 429) {
+    return new BskyError('server', msg.serverStatusRateLimited, err, status);
+  }
+  if (typeof status === 'number' && status >= 500) {
+    return new BskyError('server', fmt(msg.serverStatusDegraded, { status: String(status) }), err, status);
+  }
+  if (status === 401) {
+    return new BskyError('user', msg.serverStatusAuthenticationError, err, status);
+  }
+  if (status === 400 || status === 403 || status === 404) {
+    return new BskyError('app_bug', message || `HTTP ${status}`, err, status);
+  }
+  if (/invalid at/i.test(message) || anyErr instanceof SyntaxError) {
+    return new BskyError('app_bug', message || 'Invalid application state', err, status);
+  }
+  if (status === undefined && (anyErr instanceof TypeError || /fetch|network|offline|econn/i.test(message))) {
+    return new BskyError('network', msg.serverStatusNetworkError, err);
+  }
+  return anyErr instanceof Error ? anyErr : new BskyError('app_bug', message || 'Unknown error', err, status);
+}
+
+async function runBsky<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    throw toFriendlyError(err);
+  }
 }
 

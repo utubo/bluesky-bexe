@@ -17,6 +17,7 @@ import {
   deletePost
 } from '$lib/bsky';
 import { safely } from '$lib/errorStore.svelte';
+import { toast } from '$lib/toast.svelte';
 import type { PostRef, MyFeed } from '$lib/bsky';
 
 export type TabType =
@@ -119,6 +120,7 @@ class FeedStore {
   private pollTimer = $state<ReturnType<typeof setTimeout> | null>(null);
   private insertQueue: QueueItem[] = [];
   private isProcessingQueue = false;
+  private pollingErrorNotified = false;
 
   // Callbacks
   private onNewMention = () => {};
@@ -261,6 +263,7 @@ class FeedStore {
   private async pollGenericTab(tabKey: TabType, fetchFn: () => Promise<Feed>) {
     try {
       const res = await safely(fetchFn);
+      this.pollingErrorNotified = false;
       const latestPosts = res?.feed || [];
       if (latestPosts.length === 0) return;
 
@@ -269,6 +272,10 @@ class FeedStore {
       this.handleNewItems(latestPosts, tabState.posts, (p) => { tabState.posts = p; }, tabKey);
     } catch (err) {
       console.error(`${tabKey} polling error:`, err);
+      if (!this.pollingErrorNotified) {
+        this.pollingErrorNotified = true;
+        toast.showError(err?.message || msg.serverStatusNetworkError);
+      }
     }
   }
 
