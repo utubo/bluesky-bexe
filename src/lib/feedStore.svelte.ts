@@ -335,8 +335,15 @@ class FeedStore {
   // Queue & Insert Management
   // ==========================================
 
-  async fetchAndAddMyLatestPost(myDid: string, myPost: PostRef): Promise<boolean> {
-    for (let attempt = 1; attempt <= FETCH_MY_POST_RETRIES; attempt++) {
+  async fetchAndAddMyLatestPost(
+    myDid: string,
+    myPost: PostRef,
+    options?: { requireEmbed?: boolean; maxRetries?: number; delayMs?: number }
+  ): Promise<boolean> {
+    const multiplier = options?.requireEmbed ? 2 : 1;
+    const maxRetries = options?.maxRetries ?? FETCH_MY_POST_RETRIES * multiplier;
+    const delayMs = options?.delayMs ?? FETCH_MY_POST_DELAY * multiplier;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         const res = await getAuthorFeed(myDid, undefined, 5);
         const matchedPost = res.feed.find((item: FeedItem) => {
@@ -344,13 +351,18 @@ class FeedStore {
           return uri === myPost.uri;
         });
         if (matchedPost) {
-          this.addPostImmediately(matchedPost);
-          return true;
+          // Wait for embed indexing on video/GIF posts before inserting immediately.
+          if (!options?.requireEmbed || matchedPost.post?.embed) {
+            this.addPostImmediately(matchedPost);
+            return true;
+          }
         }
       } catch (e) {
         console.warn(`Attempt ${attempt} failed to fetch posted item, retrying...`, e);
       }
-      await new Promise((resolve) => setTimeout(resolve, FETCH_MY_POST_DELAY));
+      if (attempt < maxRetries) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
     }
     return false;
   }

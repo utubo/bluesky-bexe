@@ -207,8 +207,7 @@ async function publishVideoPost({
     };
   }
 
-  const res = (await post(postData));
-  return { uri: res.uri, cid: res.cid };
+  return await post(postData);
 }
 
 /**

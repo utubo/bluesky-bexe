@@ -318,7 +318,12 @@
     requestAnimationFrame(() => {
       composeBoxComp?.focusTextarea();
     });
-    const isSuccessFetch = await feedStore.fetchAndAddMyLatestPost(myDid, myPost);
+    const isVideo =
+      Boolean(myPost.input?.attachedVideo) ||
+      (myPost.input?.attachedImages?.some((img) => isGifFile(img.file)) ?? false);
+    const isSuccessFetch = await feedStore.fetchAndAddMyLatestPost(
+      myDid, myPost, { requireEmbed: isVideo }
+    );
     if (!isSuccessFetch) {
       toast.show(msg.toastPostReflectDelayed, 'success');
     }

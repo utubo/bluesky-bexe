@@ -18,9 +18,12 @@ const FEED_COLLECTIONS = new Set([
 
 export type { AppBskyActorDefs, } from "@atproto/api";
 
+type PostRecordInput = Parameters<typeof agent.post>[0];
+
 export interface PostRef {
   uri: string;
   cid: string;
+  input?: PostRecordInput;
 }
 
 export interface ReplyInfo {
@@ -187,11 +190,9 @@ export function nsfwLabel(nsfw?: boolean) {
   }
 }
 
-/** Sends a new post (supports URLs and mentions) */
-type PostRecordInput = Parameters<typeof agent.post>[0];
-
-export async function post(record: PostRecordInput): Promise<PostRef> {
-  return await runBsky(() => agent.post(record));
+export async function post(input: PostRecordInput): Promise<PostRef> {
+  const res = await runBsky(() => agent.post(input));
+  return { ...res, input };
 }
 
 export async function postText(text: string, nsfw?: boolean): Promise<PostRef> {

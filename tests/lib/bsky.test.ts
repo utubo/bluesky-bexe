@@ -100,6 +100,7 @@ describe('bsky.ts', () => {
   it('should send post text successfully', async () => {
     await expect(postText('Hello Bluesky!')).resolves.toEqual({
       uri: 'at://post/1',
+      input: expect.objectContaining({ text: "Hello Bluesky!", }),
       cid: 'bafyreig...',
     });
   });
