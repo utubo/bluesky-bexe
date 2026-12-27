@@ -1,4 +1,4 @@
-import { agent, createRichText, nsfwLabel, type PostRef, type ReplyInfo } from '../bsky';
+import { agent, post, createRichText, nsfwLabel, type PostRef, type ReplyInfo } from '../bsky';
 import { convertGifToMp4, type GifToMp4Options } from './gifToMp4';
 import { getVideoDimensions } from './mediaAttachment';
 
@@ -207,8 +207,7 @@ async function publishVideoPost({
     };
   }
 
-  const res = (await agent.post(postData as Parameters<typeof agent.post>[0])) as unknown as PostRef;
-  return { uri: res.uri, cid: res.cid };
+  return await post(postData);
 }
 
 /**
